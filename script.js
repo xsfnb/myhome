@@ -83,66 +83,158 @@ document.addEventListener("DOMContentLoaded", () => {
             onScroll();
         },
 
-        // 实时频谱可视化：Web Audio + canvas，播放时跳动
+        // 实时频谱：一条横贯播放器的声纹。
+        // 旧版把 48 个频段原样画成方块，高频段本来就接近 0，于是右边半条直接「消失」，
+        // 看起来像画坏了。这里：低频多分柱子（1.5 次幂映射）、圆角细柱，暂停时画一条
+        // 静态声纹而不是留白，同时把尺寸计算挪出 rAF，避免每帧强制重排。
         initSpectrum() {
             const audio = document.getElementById('bg-music');
             const canvas = document.getElementById('spectrum-canvas');
             if (!audio || !canvas) return;
             const ctx = canvas.getContext('2d');
             if (!ctx) return;
-            // 适配尺寸
-            const resize = () => {
-                canvas.width = canvas.clientWidth * (window.devicePixelRatio || 1);
-                canvas.height = canvas.clientHeight * (window.devicePixelRatio || 1);
-            };
-            resize();
-            window.addEventListener('resize', resize);
 
+            // 柱数随容器宽度走：手机窄屏上 64 根柱子会细到像虚线，按 ~13px 一根算
+            let bars = 64;
             let audioCtx = null, analyser = null, data = null, rafId = 0, running = false;
+
+            // 暂停时的静态声纹：固定的正弦叠加，看得出是「可视化底噪」而不是空白
+            const buildIdle = (count) => Array.from({ length: count }, (_, i) => {
+                const t = i / Math.max(1, count - 1);
+                return 0.3
+                    + 0.18 * Math.sin(t * Math.PI * 2.6) * Math.sin(t * Math.PI)
+                    + 0.08 * Math.sin(t * 13.7)
+                    + 0.06 * Math.sin(t * 5.1);
+            });
+            let idleLevels = buildIdle(bars);
+
+            // DPR 封顶 2：高分屏上不必为一条 30px 的声纹多画像素
+            const fit = () => {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const cssW = canvas.clientWidth || 300;
+                const w = Math.max(1, Math.round(cssW * dpr));
+                const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+                if (canvas.width !== w || canvas.height !== h) {
+                    canvas.width = w;
+                    canvas.height = h;
+                }
+                const next = Math.max(26, Math.min(64, Math.round(cssW / 13)));
+                if (next !== bars) { bars = next; idleLevels = buildIdle(next); }
+            };
+
+            // --accent 在两个主题下是同一个值，缓存一次即可：
+            // 原来每帧 getComputedStyle 会强制一次样式重算，播放时等于白烧 CPU
+            let accentCache = '';
+            const accentColor = () => {
+                if (!accentCache) {
+                    accentCache = getComputedStyle(document.documentElement)
+                        .getPropertyValue('--accent').trim() || '#007aff';
+                }
+                return accentCache;
+            };
+
+            const drawBars = (levels, alphaScale) => {
+                if (!canvas.width || !canvas.height) fit();
+                const W = canvas.width, H = canvas.height;
+                ctx.clearRect(0, 0, W, H);
+                const color = accentColor();
+                const slot = W / bars;
+                const barW = Math.max(1, slot * 0.58);
+                const radius = barW / 2;
+                for (let i = 0; i < bars; i++) {
+                    const v = Math.max(0, Math.min(1, levels[i] || 0));
+                    const h = Math.max(1.2, v * H);
+                    const x = i * slot + (slot - barW) / 2;
+                    ctx.globalAlpha = (0.32 + v * 0.68) * alphaScale;
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    if (ctx.roundRect) ctx.roundRect(x, H - h, barW, h, radius);
+                    else ctx.rect(x, H - h, barW, h);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+            };
+
+            // 128 个频段压成 bars 根柱子：低频占更多格子，高频合并，右边不再一片静音
+            const levelsFrom = (bytes) => {
+                const out = new Array(bars);
+                const n = bytes.length;
+                for (let i = 0; i < bars; i++) {
+                    const from = Math.floor(Math.pow(i / bars, 1.5) * n);
+                    const to = Math.max(from + 1, Math.floor(Math.pow((i + 1) / bars, 1.5) * n));
+                    let sum = 0, count = 0;
+                    for (let j = from; j < to && j < n; j++) { sum += bytes[j]; count++; }
+                    // 高频能量天然比低频低一个量级，按柱位补一点增益，右半段才不会是一条死线
+                    const tilt = 1 + 1.6 * Math.pow(i / bars, 1.1);
+                    out[i] = Math.min(1, ((sum / Math.max(1, count)) / 255) * tilt);
+                }
+                return out;
+            };
+
             const setup = () => {
-                if (audioCtx || !audio.srcObject && audio.readyState === 0) { /* 无音频源时不建 */ }
                 if (audioCtx) return;
                 try {
                     const AC = window.AudioContext || window.webkitAudioContext;
                     audioCtx = new AC();
                     const src = audioCtx.createMediaElementSource(audio);
                     analyser = audioCtx.createAnalyser();
-                    analyser.fftSize = 128;
-                    analyser.smoothingTimeConstant = 0.8;
+                    analyser.fftSize = 256;
+                    analyser.smoothingTimeConstant = 0.82;
                     src.connect(analyser);
                     analyser.connect(audioCtx.destination);
                     data = new Uint8Array(analyser.frequencyBinCount);
-                } catch (e) { /* ignore */ }
+                } catch (e) { /* 没有 Web Audio 时只保留静态声纹 */ }
             };
-            const draw = () => {
-                rafId = requestAnimationFrame(draw);
+
+            // 卡片滚出视口就停表：音乐可能还在后台播，但没必要对着看不见的画布
+            // 每帧画 64 根柱子；同时把「播放器是否在视口内」记到 App 上，
+            // 歌词的 rAF 也复用这个状态。
+            let onScreen = true;
+            this._musicVisible = true;
+            if ('IntersectionObserver' in window) {
+                const io = new IntersectionObserver((entries) => {
+                    onScreen = entries[0].isIntersecting;
+                    this._musicVisible = onScreen;
+                    if (onScreen && running && !rafId) rafId = requestAnimationFrame(frame);
+                    if (onScreen && !running) drawBars(idleLevels, 0.75);
+                }, { threshold: 0 });
+                io.observe(canvas);
+            }
+
+            // 频谱 30fps 就够看：每两帧画一次，播放时这块画布的重绘量直接减半
+            let tick = 0;
+            const frame = () => {
+                if (!running) return;
+                if (!onScreen) { rafId = 0; return; }   // 停表，回到视口时由 observer 重新启动
+                rafId = requestAnimationFrame(frame);
+                if (tick++ % 2) return;
                 if (!analyser || !data) return;
                 analyser.getByteFrequencyData(data);
-                const W = canvas.width, H = canvas.height;
-                ctx.clearRect(0, 0, W, H);
-                const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#007aff';
-                const bars = 48;
-                const barW = W / bars;
-                ctx.fillStyle = accent;
-                for (let i = 0; i < bars; i++) {
-                    const v = data[i] / 255;
-                    const h = Math.max(2, v * H);
-                    ctx.globalAlpha = 0.25 + v * 0.75;
-                    ctx.fillRect(i * barW + 1, H - h, barW - 2, h);
-                }
-                ctx.globalAlpha = 1;
+                drawBars(levelsFrom(data), 1);
             };
+
             const start = () => {
                 setup();
                 if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-                if (!running) { running = true; draw(); }
+                if (!running) { running = true; fit(); if (onScreen) frame(); }
             };
             const stop = () => {
-                if (running) { running = false; cancelAnimationFrame(rafId); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+                running = false;
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+                if (onScreen) drawBars(idleLevels, 0.75);
             };
+
+            fit();
+            drawBars(idleLevels, 0.75);
+            window.addEventListener('resize', () => {
+                fit();
+                if (!running) drawBars(idleLevels, 0.75);
+            });
             audio.addEventListener('play', start);
             audio.addEventListener('pause', stop);
             audio.addEventListener('ended', stop);
+            audio.addEventListener('seeked', () => { if (!running) drawBars(idleLevels, 0.75); });
         },
 
         // 滚动进度条：读到哪里显示到哪里
@@ -191,28 +283,60 @@ document.addEventListener("DOMContentLoaded", () => {
 
         initTiltSystem() {
             const cards = document.querySelectorAll('.grid-item');
+            // 贴边多少像素内把倾斜逐渐收小（纯观感，不参与命中判定）
+            const EDGE_FADE = 48;
+
             cards.forEach(card => {
                 // 音乐卡里有播放列表浮层和滚动歌词：整卡 3D 倾斜会让浮层的命中区域
                 // 跟着平面偏移，导致鼠标点不到列表项。这张卡只保留高光跟随，不做倾斜。
                 const tiltable = !card.classList.contains('music-card');
+                const parent = card.parentElement;
+
+                // 用「布局盒子」而不是 getBoundingClientRect()：
+                // 后者取的是 3D 变换之后的包围盒，拿它算倾斜角会自己追着自己跑。
+                const layoutBox = () => {
+                    const p = parent.getBoundingClientRect();
+                    return {
+                        left: p.left + card.offsetLeft,
+                        top: p.top + card.offsetTop,
+                        w: card.offsetWidth,
+                        h: card.offsetHeight
+                    };
+                };
+
                 card.addEventListener('mousemove', (e) => {
-                    const rect = card.getBoundingClientRect();
-                    const x = e.clientX - rect.left;
-                    const y = e.clientY - rect.top;
-                    card.style.setProperty('--mouse-x', `${(x / rect.width) * 100}%`);
-                    card.style.setProperty('--mouse-y', `${(y / rect.height) * 100}%`);
+                    const box = layoutBox();
+                    if (!box.w || !box.h) return;
+                    const x = Math.min(Math.max(e.clientX - box.left, 0), box.w);
+                    const y = Math.min(Math.max(e.clientY - box.top, 0), box.h);
+
+                    card.style.setProperty('--mouse-x', `${(x / box.w) * 100}%`);
+                    card.style.setProperty('--mouse-y', `${(y / box.h) * 100}%`);
                     if (!tiltable) return;
-                    const cx = rect.width / 2;
-                    const cy = rect.height / 2;
-                    const rx = ((y - cy) / cy) * -6;
-                    const ry = ((x - cx) / cx) * 6;
-                    card.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg) translateZ(10px) scale(1.02)`;
+
+                    // 关键：把 transform-origin 放在指针位置。
+                    // 绕卡片中心旋转时，指针在左半边，左边缘会往屏幕里缩、从指针底下
+                    // 滑走 → mouseleave → 卡片复位 → 指针又回来了，hover 就会反复闪，
+                    // 表现就是「偶发鼠标悬浮没感应」。绕指针旋转时，指针那个点在
+                    // 变换里是不动点，卡面永远压在指针下面，hover 状态就稳了。
+                    card.style.transformOrigin = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+
+                    const k = Math.min(1, Math.min(x, y, box.w - x, box.h - y) / EDGE_FADE);
+                    const rx = ((y - box.h / 2) / (box.h / 2)) * -5 * k;
+                    const ry = ((x - box.w / 2) / (box.w / 2)) * 5 * k;
+                    card.style.transform =
+                        `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) ` +
+                        `translateZ(${(6 * k).toFixed(2)}px) scale(${(1 + 0.012 * k).toFixed(4)})`;
                 }, { passive: true });
+
                 if (!tiltable) return;
                 card.addEventListener('mouseleave', () => {
-                    card.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) translateZ(0) scale(1)';
+                    card.style.transform = 'none';
                     card.style.transition = 'transform 0.6s cubic-bezier(0.23, 1, 0.32, 1)';
-                    setTimeout(() => { card.style.transition = ''; }, 600);
+                    setTimeout(() => {
+                        card.style.transition = '';
+                        card.style.transformOrigin = '';
+                    }, 600);
                 });
                 card.addEventListener('mouseenter', () => {
                     card.style.transition = 'transform 0.1s ease-out';
@@ -258,6 +382,23 @@ document.addEventListener("DOMContentLoaded", () => {
             let mx = -100, my = -100;
             let rx = mx, ry = my;
             let armed = false;
+            let rafId = 0;
+
+            const step = () => {
+                rafId = 0;
+                const dx = mx - rx, dy = my - ry;
+                dot.style.transform = `translate3d(${mx}px, ${my}px, 0) translate(-50%, -50%)`;
+                rx += dx * 0.16;
+                ry += dy * 0.16;
+                ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
+                // 外圈还在追指针就继续下一帧；收敛（<0.2px）后停表。
+                // 以前是 requestAnimationFrame 无条件自我续订，鼠标不动也 60fps 常驻，
+                // 等于让浏览器永远无法进入空闲状态、GPU 也就没法降频。
+                if (Math.abs(mx - rx) > 0.2 || Math.abs(my - ry) > 0.2) {
+                    rafId = requestAnimationFrame(step);
+                }
+            };
+            const kick = () => { if (!rafId) rafId = requestAnimationFrame(step); };
 
             document.addEventListener('mousemove', (e) => {
                 mx = e.clientX;
@@ -268,6 +409,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     ry = my;
                     document.documentElement.classList.add('has-cursor');
                 }
+                kick();
             }, { passive: true });
 
             const INTERACTIVE = 'a, button, .playlist-item, .project-link, .hobby-icon-container, input, .control-btn';
@@ -277,16 +419,6 @@ document.addEventListener("DOMContentLoaded", () => {
             document.addEventListener('mouseout', (e) => {
                 if (e.target.closest && e.target.closest(INTERACTIVE)) ring.classList.remove('is-active');
             }, { passive: true });
-
-            const animate = () => {
-                dot.style.transform = `translate3d(${mx}px, ${my}px, 0) translate(-50%, -50%)`;
-                // 外圈用缓动跟随，形成轻微的「拖尾」手感
-                rx += (mx - rx) * 0.16;
-                ry += (my - ry) * 0.16;
-                ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
-                requestAnimationFrame(animate);
-            };
-            animate();
         },
 
         initRipples() {
@@ -564,10 +696,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         initLanguage() {
             this.translations = {
-                zh: { name: "示例用户", contact: "联系方式", email: "example@example.com", footer: "当回忆失去了情感，便成了记忆", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 来自 {country} 的朋友", unknown: "你好, 陌生人", weatherPrefix: "当前天气", weatherError: "天气加载失败", apiKeyError: "API密钥配置错误", linkCopied: "链接已复制！", hobbyTitle: "爱好", hobbyMusic: "听音乐", loading: "加载中...", musicLoadError: "音乐加载失败", projectTitle: "我的项目", projectName: "弹幕 · 在线弹幕墙", projectDesc: "基于 danmu_api，支持多平台弹幕获取与播放", projectName2: "我的主页 · 开源", projectDesc2: "本站源码已开源至 GitHub，欢迎 Star", projectName3: "Spectroid 汉化 · 液态玻璃 UI", projectDesc3: "音频频谱分析仪汉化补丁，纯 Python 零依赖", projectName4: "光鸭磁力 · 油猴脚本", projectDesc4: "光鸭云盘磁力离线下载，网页端一键推送到云盘", projectName5: "123云盘磁力转存 · 油猴脚本", projectDesc5: "任意站点磁力链接一键转存至 123 云盘", projectName6: "DSH 对话回收站 · 插件", projectDesc6: "删除的对话先进 7 天回收站，随时可恢复" },
-                'zh-TW': { name: "示例用户", contact: "聯絡方式", email: "example@example.com", footer: "當回憶失去了情感，便成了記憶", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 來自 {country} 的朋友", unknown: "你好, 陌生人", weatherPrefix: "當前天氣", weatherError: "天氣載入失敗", apiKeyError: "API金鑰配置錯誤", linkCopied: "連結已複製！", hobbyTitle: "愛好", hobbyMusic: "聽音樂", loading: "載入中...", musicLoadError: "音樂載入失敗", projectTitle: "我的專案", projectName: "彈幕 · 線上彈幕牆", projectDesc: "基於 danmu_api，支援多平台彈幕獲取與播放", projectName2: "我的主頁 · 開源", projectDesc2: "本站原始碼已開源至 GitHub，歡迎 Star", projectName3: "Spectroid 漢化 · 液態玻璃 UI", projectDesc3: "音頻頻譜分析儀漢化補丁，純 Python 零依賴", projectName4: "光鴨磁力 · 油猴腳本", projectDesc4: "光鴨雲盤磁力離線下載，網頁一鍵推送到雲盤", projectName5: "123雲盤磁力轉存 · 油猴腳本", projectDesc5: "任意站點磁力連結一鍵轉存至 123 雲盤", projectName6: "DSH 對話回收站 · 擴充套件", projectDesc6: "刪除的對話先進 7 天回收站，隨時可恢復" },
-                ja: { name: "示例用户", contact: "連絡先", email: "example@example.com", footer: "思い出が感情を失うと、記憶になる", morning: "おはよう", noon: "こんにちは", evening: "こんばんは", from: "{country} からの訪問者様、こんにちは", unknown: "こんにちは、見知らぬ方", weatherPrefix: "現在の天気", weatherError: "天気の読み込みに失敗しました", apiKeyError: "APIキーの設定エラー", linkCopied: "リンクがコピーされました！", hobbyTitle: "趣味", hobbyMusic: "音楽鑑賞", loading: "読み込み中...", musicLoadError: "音楽の読み込みに失敗しました", projectTitle: "私のプロジェクト", projectName: "弾幕 · オンライン弾幕ウォール", projectDesc: "danmu_api ベース、多プラットフォームの弾幕取得に対応", projectName2: "私のホームページ · オープンソース", projectDesc2: "このサイトのソースコードを GitHub で公開中、Star よろしくお願いします", projectName3: "Spectroid 日本語化 · リキッドガラスUI", projectDesc3: "オーディオスペクトラムアナライザー日本語化パッチ、純Python依存なし", projectName4: "光鴨マグネット · ユーザースクリプト", projectDesc4: "光鴨クラウドのマグネットオフラインダウンロード、ワンクリックで保存", projectName5: "123クラウド磁力転送 · ユーザースクリプト", projectDesc5: "任意のサイトのマグネットリンクをワンクリックで 123 クラウドへ転送", projectName6: "DSH 会話ゴミ箱 · プラグイン", projectDesc6: "削除した会話は 7 日間ゴミ箱に保管、いつでも復元可能" },
-                en: { name: "Example User", contact: "Contact", email: "example@example.com", footer: "When memories lose emotion, they become memory", morning: "Good morning", noon: "Good afternoon", evening: "Good evening", from: "Hello, friend from {country}", unknown: "Hello, stranger", weatherPrefix: "Current weather", weatherError: "Failed to load weather", apiKeyError: "API key configuration error", linkCopied: "Link copied!", hobbyTitle: "Hobby", hobbyMusic: "Listening to Music", loading: "Loading...", musicLoadError: "Music load failed", projectTitle: "My Projects", projectName: "Danmu · Online Danmaku Wall", projectDesc: "Built on danmu_api, fetch danmaku from multiple platforms", projectName2: "My Homepage · Open Source", projectDesc2: "Source code of this site is open-sourced on GitHub, give it a Star", projectName3: "Spectroid L10n · Liquid Glass UI", projectDesc3: "Audio spectrum analyzer localization patch, pure Python, zero dependencies", projectName4: "Guangya Magnet · Userscript", projectDesc4: "Magnet offline download for Guangya Cloud Drive, one-click push", projectName5: "123Pan Magnet Transfer · Userscript", projectDesc5: "Save magnet links from any site to 123Pan in one click", projectName6: "DSH Conversation Recycle Bin · Plugin", projectDesc6: "Deleted conversations go to a 7-day recycle bin, restorable anytime" }
+                zh: { name: "示例用户", contact: "联系方式", email: "example@example.com", footer: "当回忆失去了情感，便成了记忆", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 来自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "当前天气", weatherError: "天气加载失败", weatherFallback: "天气暂时没取到", apiKeyError: "API密钥配置错误", linkCopied: "链接已复制！", hobbyTitle: "爱好", hobbyMusic: "听音乐", loading: "加载中...", musicLoadError: "音乐加载失败", projectTitle: "我的项目", projectName: "弹幕 · 在线弹幕墙", projectDesc: "基于 danmu_api，支持多平台弹幕获取与播放", projectName2: "我的主页 · 开源", projectDesc2: "本站源码已开源至 GitHub，欢迎 Star", projectName3: "Spectroid 汉化 · 液态玻璃 UI", projectDesc3: "音频频谱分析仪汉化补丁，纯 Python 零依赖", projectName4: "光鸭磁力 · 油猴脚本", projectDesc4: "光鸭云盘磁力离线下载，网页端一键推送到云盘", projectName5: "123云盘磁力转存 · 油猴脚本", projectDesc5: "任意站点磁力链接一键转存至 123 云盘", projectName6: "DSH 对话回收站 · 插件", projectDesc6: "删除的对话先进 7 天回收站，随时可恢复" },
+                'zh-TW': { name: "示例用户", contact: "聯絡方式", email: "example@example.com", footer: "當回憶失去了情感，便成了記憶", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 來自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "當前天氣", weatherError: "天氣載入失敗", weatherFallback: "天氣暫時沒取到", apiKeyError: "API金鑰配置錯誤", linkCopied: "連結已複製！", hobbyTitle: "愛好", hobbyMusic: "聽音樂", loading: "載入中...", musicLoadError: "音樂載入失敗", projectTitle: "我的專案", projectName: "彈幕 · 線上彈幕牆", projectDesc: "基於 danmu_api，支援多平台彈幕獲取與播放", projectName2: "我的主頁 · 開源", projectDesc2: "本站原始碼已開源至 GitHub，歡迎 Star", projectName3: "Spectroid 漢化 · 液態玻璃 UI", projectDesc3: "音頻頻譜分析儀漢化補丁，純 Python 零依賴", projectName4: "光鴨磁力 · 油猴腳本", projectDesc4: "光鴨雲盤磁力離線下載，網頁一鍵推送到雲盤", projectName5: "123雲盤磁力轉存 · 油猴腳本", projectDesc5: "任意站點磁力連結一鍵轉存至 123 雲盤", projectName6: "DSH 對話回收站 · 擴充套件", projectDesc6: "刪除的對話先進 7 天回收站，隨時可恢復" },
+                ja: { name: "示例用户", contact: "連絡先", email: "example@example.com", footer: "思い出が感情を失うと、記憶になる", morning: "おはよう", noon: "こんにちは", evening: "こんばんは", from: "{country} からの訪問者様、こんにちは", unknown: "こんにちは、見知らぬ方", visitorFallback: "こんにちは、ようこそ", weatherPrefix: "現在の天気", weatherError: "天気の読み込みに失敗しました", weatherFallback: "天気は取得できませんでした", apiKeyError: "APIキーの設定エラー", linkCopied: "リンクがコピーされました！", hobbyTitle: "趣味", hobbyMusic: "音楽鑑賞", loading: "読み込み中...", musicLoadError: "音楽の読み込みに失敗しました", projectTitle: "私のプロジェクト", projectName: "弾幕 · オンライン弾幕ウォール", projectDesc: "danmu_api ベース、多プラットフォームの弾幕取得に対応", projectName2: "私のホームページ · オープンソース", projectDesc2: "このサイトのソースコードを GitHub で公開中、Star よろしくお願いします", projectName3: "Spectroid 日本語化 · リキッドガラスUI", projectDesc3: "オーディオスペクトラムアナライザー日本語化パッチ、純Python依存なし", projectName4: "光鴨マグネット · ユーザースクリプト", projectDesc4: "光鴨クラウドのマグネットオフラインダウンロード、ワンクリックで保存", projectName5: "123クラウド磁力転送 · ユーザースクリプト", projectDesc5: "任意のサイトのマグネットリンクをワンクリックで 123 クラウドへ転送", projectName6: "DSH 会話ゴミ箱 · プラグイン", projectDesc6: "削除した会話は 7 日間ゴミ箱に保管、いつでも復元可能" },
+                en: { name: "Example User", contact: "Contact", email: "example@example.com", footer: "When memories lose emotion, they become memory", morning: "Good morning", noon: "Good afternoon", evening: "Good evening", from: "Hello, friend from {country}", unknown: "Hello, stranger", visitorFallback: "Hello, friend", weatherPrefix: "Current weather", weatherError: "Failed to load weather", weatherFallback: "Weather unavailable", apiKeyError: "API key configuration error", linkCopied: "Link copied!", hobbyTitle: "Hobby", hobbyMusic: "Listening to Music", loading: "Loading...", musicLoadError: "Music load failed", projectTitle: "My Projects", projectName: "Danmu · Online Danmaku Wall", projectDesc: "Built on danmu_api, fetch danmaku from multiple platforms", projectName2: "My Homepage · Open Source", projectDesc2: "Source code of this site is open-sourced on GitHub, give it a Star", projectName3: "Spectroid L10n · Liquid Glass UI", projectDesc3: "Audio spectrum analyzer localization patch, pure Python, zero dependencies", projectName4: "Guangya Magnet · Userscript", projectDesc4: "Magnet offline download for Guangya Cloud Drive, one-click push", projectName5: "123Pan Magnet Transfer · Userscript", projectDesc5: "Save magnet links from any site to 123Pan in one click", projectName6: "DSH Conversation Recycle Bin · Plugin", projectDesc6: "Deleted conversations go to a 7-day recycle bin, restorable anytime" }
             };
             this.currentLang = "zh";
             this.visitorCountry = null;
@@ -751,12 +883,15 @@ document.addEventListener("DOMContentLoaded", () => {
             const dict = this.translations[this.currentLang];
             if (this.weatherData === null) return;
             if (this.weatherData.error) {
-                // 取不到天气就整行收起，别在首屏挂一句「加载失败」
-                el.style.display = 'none';
-                el.innerHTML = '';
+                // 取不到天气也保留这一行：整行收起会让 stats 卡塌成一行，
+                // 首屏右侧的高度跟着抖。改成一句弱化的静态兜底。
+                el.style.display = '';
+                el.classList.add('is-fallback');
+                el.innerHTML = `<i class="fa-solid fa-cloud"></i> ${dict.weatherFallback}`;
                 return;
             }
             el.style.display = '';
+            el.classList.remove('is-fallback');
             const w = this.weatherData;
             const icon = this.weatherEmoji(w.weatherCode, w.isDay);
             const desc = this.weatherDesc(w.weatherCode, this.currentLang);
@@ -768,13 +903,15 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!el) return;
             const dict = this.translations[this.currentLang];
             if (this.visitorCountry === null && !this.weatherData?.error && !this.weatherData) return;
-            // 定位不到就不显示这一行（「你好，陌生人」太像占位符）
+            // 定位不到也保留这一行，用一句弱化的招呼兜底，卡片高度才不会跟着变
             if (!this.visitorCountry) {
-                el.style.display = 'none';
-                el.innerHTML = '';
+                el.style.display = '';
+                el.classList.add('is-fallback');
+                el.innerHTML = `<i class="fa-solid fa-location-dot"></i> ${dict.visitorFallback}`;
                 return;
             }
             el.style.display = '';
+            el.classList.remove('is-fallback');
             const text = dict.from.replace("{country}", this.visitorCountry);
             el.innerHTML = `<i class="fa-solid fa-location-dot"></i> ${text}`;
         },
@@ -1073,10 +1210,15 @@ document.addEventListener("DOMContentLoaded", () => {
             const parsedLyrics = (meta && meta.lyrics) ? this.parseLrc(meta.lyrics) : [];
             this.currentLyrics = parsedLyrics.filter((l) => !this.isMetaLyricLine(l.text));
             if (this.currentLyrics.length) {
-                lyricsScroll.innerHTML = this.currentLyrics.map((l, i) =>
-                    `<div class="lyrics-line${this.isMetaLyricLine(l.text) ? ' meta' : ''}" data-i="${i}">${
-                        [...l.text].map(ch => `<span class="char">${this.escapeHtml(ch === ' ' ? '\u00A0' : ch)}</span>`).join('')
-                    }</div>`).join('');
+                // 每行两层文字：底层未唱（暗），上层已唱（亮），上层用 clip-path 按进度揭开。
+                // 两层文本完全一致，所以进度条式的推进看起来就是「字被逐个唱亮」。
+                lyricsScroll.innerHTML = this.currentLyrics.map((l, i) => {
+                    const safe = this.escapeHtml(l.text);
+                    return `<div class="lyrics-line" data-i="${i}" data-d="3">` +
+                        `<span class="lyric-base">${safe}</span>` +
+                        `<span class="lyric-hit" aria-hidden="true">${safe}</span>` +
+                        `</div>`;
+                }).join('');
                 if (lyricsPlaceholder) lyricsPlaceholder.style.display = 'none';
                 this.lyricLineEls = lyricsScroll.querySelectorAll('.lyrics-line');
                 this._lyricIdx = -1;
@@ -1091,7 +1233,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         },
 
-        // 按播放时间高亮当前歌词行（含逐字卡拉 OK）并居中滚动
+        // 按播放时间高亮当前歌词行并居中滚动（KTV / QQ 音乐式）
         updateLyrics(time) {
             if (!this.currentLyrics || !this.currentLyrics.length) return;
             let idx = 0;
@@ -1103,53 +1245,84 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!lines || !lines.length) return;
             if (idx !== this._lyricIdx) {
                 this._lyricIdx = idx;
-                lines.forEach(el => el.classList.remove('active'));
+                // data-d = 与当前行的距离，CSS 用它做前后景层次（越远越淡）
+                lines.forEach((el, i) => {
+                    el.dataset.d = String(Math.min(3, Math.abs(i - idx)));
+                    el.classList.toggle('active', i === idx);
+                    if (i !== idx) {
+                        // 离开当前行：把上一行残留的行内裁切清掉，恢复成默认全隐藏
+                        const hit = el.querySelector('.lyric-hit');
+                        if (hit && hit.style.clipPath) hit.style.clipPath = '';
+                    }
+                });
+                this._activeHit = null;
+                this._activeHitLine = -1;
+                this._lastClip = -1;
                 const active = lines[idx];
-                if (active) {
-                    active.classList.add('active');
-                    if (scrollEl) {
-                        const target = active.offsetTop - scrollEl.clientHeight / 2 + active.offsetHeight / 2;
-                        const max = scrollEl.scrollHeight - scrollEl.clientHeight;
-                        const top = Math.max(0, Math.min(target, Math.max(max, 0)));
-                        if (typeof scrollEl.scrollTo === 'function') {
-                            scrollEl.scrollTo({ top, behavior: 'smooth' });
-                        } else {
-                            scrollEl.scrollTop = top;
-                        }
+                if (active && scrollEl) {
+                    const target = active.offsetTop - scrollEl.clientHeight / 2 + active.offsetHeight / 2;
+                    const max = scrollEl.scrollHeight - scrollEl.clientHeight;
+                    const top = Math.max(0, Math.min(target, Math.max(max, 0)));
+                    if (typeof scrollEl.scrollTo === 'function') {
+                        scrollEl.scrollTo({ top, behavior: 'smooth' });
+                    } else {
+                        scrollEl.scrollTop = top;
                     }
                 }
             }
-            // 逐字卡拉 OK：当前行内按播放进度逐个点亮字符
-            this.updateKaraokeChars(time, idx);
+            // 当前行的推进高亮
+            this.updateLyricProgress(time, idx);
         },
 
-        // 当前行逐字点亮：按行播放时间区间线性均分
-        updateKaraokeChars(time, idx) {
-            if (idx < 0) return;
-            const active = this.lyricLineEls && this.lyricLineEls[idx];
-            if (!active) return;
-            const chars = active.querySelectorAll('.char');
-            if (!chars.length) return;
-            const cur = this.currentLyrics[idx];
+        // 当前行 KTV 式推进：直接写已唱层的 clip-path（不走 CSS 变量）。
+        // 自定义属性会被子元素继承，每帧写一次会让整条子树的样式都失效；
+        // 直接写 clip-path 只影响这一个元素，重绘面积就是那行字。
+        updateLyricProgress(time, idx) {
+            const lines = this.lyricLineEls;
+            if (!lines || idx < 0) return;
+            const cur = this.currentLyrics && this.currentLyrics[idx];
             if (!cur) return;
+            if (!this._activeHit || this._activeHitLine !== idx) {
+                const line = lines[idx];
+                this._activeHit = line ? line.querySelector('.lyric-hit') : null;
+                this._activeHitLine = idx;
+            }
+            const hit = this._activeHit;
+            if (!hit) return;
             const next = this.currentLyrics[idx + 1];
             const start = cur.time;
+            // 最后一行没有下一行可以参照，按 4 秒匀速唱完
             const end = next ? next.time : start + 4;
-            const dur = Math.max(0.5, end - start);
-            const progress = Math.max(0, Math.min(1, (time - start) / dur));
-            const litCount = Math.floor(progress * chars.length);
-            // 每帧都写 classList 太浪费，只有点亮数变化时才动 DOM
-            const key = `${idx}:${litCount}`;
-            if (this._karaokeKey === key) return;
-            this._karaokeKey = key;
-            for (let i = 0; i < chars.length; i++) {
-                chars[i].classList.toggle('lit', i < litCount);
-            }
+            const dur = Math.max(0.35, end - start);
+            const p = Math.max(0, Math.min(100, ((time - start) / dur) * 100));
+            // 量化到 0.5% 再写：一行字大约 3 秒，0.5% 对应 60fps 下约 1.5 帧一步，
+            // 肉眼看不出台阶，但值没变的那一帧浏览器可以直接跳过重绘。
+            const q = Math.round(p * 2) / 2;
+            if (q === this._lastClip) return;
+            this._lastClip = q;
+            hit.style.clipPath = `inset(0 ${(100 - q).toFixed(1)}% 0 0)`;
+        },
+
+        // 标题与艺术家分开排：曲目名形如「歌名 - 歌手」，拆成两行才有层级
+        setTrackTitle(text) {
+            const title = document.querySelector('.music-title');
+            if (title) title.textContent = text;
+            const artist = document.querySelector('.music-artist');
+            if (!artist) return;
+            const parts = String(text || '').split(' - ');
+            artist.textContent = parts.length > 1 ? parts.slice(1).join(' · ') : '';
+        },
+
+        // 右上角的「01 / 04」编号
+        updateTrackIndex() {
+            const el = document.querySelector('.track-index');
+            if (!el) return;
+            const pad = (n) => String(n).padStart(2, '0');
+            el.textContent = `${pad(this.currentTrackIndex + 1)} / ${pad(this.playlist.length)}`;
         },
 
         loadTrack(index) {
             const audio = document.getElementById('bg-music');
-            const title = document.querySelector('.music-title');
 
             if (index < 0 || index >= this.playlist.length) index = 0;
             this.currentTrackIndex = index;
@@ -1157,7 +1330,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const track = this.playlist[index];
 
             audio.src = track.src;
-            title.textContent = track.title;
+            this.setTrackTitle(track.title);
+            this.updateTrackIndex();
             audio.preload = 'metadata';
 
             this.loadTrackMeta(index);
@@ -1176,7 +1350,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 // 所有曲目都失败：多半是仓库/演示站里根本没放音频文件，
                 // 别再每 3 秒轮着报错，直接给一句人话提示。
                 if (this._loadErrors >= this.playlist.length) {
-                    title.textContent = '未找到音频文件';
+                    this.setTrackTitle('未找到音频文件');
                     const ph = document.getElementById('lyrics-placeholder');
                     const box = document.getElementById('lyrics-scroll');
                     if (box) box.innerHTML = '';
@@ -1187,7 +1361,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
 
-                title.textContent = (dict && dict.musicLoadError) ? dict.musicLoadError : errText;
+                this.setTrackTitle((dict && dict.musicLoadError) ? dict.musicLoadError : errText);
                 setTimeout(() => {
                     if (audio.error) {
                         const nextIndex = (this.currentTrackIndex + 1) % this.playlist.length;
@@ -1198,7 +1372,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             audio.oncanplay = () => {
                 this._loadErrors = 0;
-                title.textContent = track.title;
+                this.setTrackTitle(track.title);
             };
 
             this.updatePlaylistUI();
@@ -1300,6 +1474,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const renderPlaylist = () => {
                 playlistList.innerHTML = '';
+                const countEl = document.querySelector('.playlist-count');
+                if (countEl) countEl.textContent = String(this.playlist.length).padStart(2, '0');
                 this.playlist.forEach((track, i) => {
                     const li = document.createElement('li');
                     li.className = 'playlist-item';
@@ -1371,11 +1547,28 @@ document.addEventListener("DOMContentLoaded", () => {
             audio.addEventListener('pause', () => { updatePlayState(false); this.saveState(); });
             audio.addEventListener('ended', playNext);
 
+            // 点歌词跳转到那一句（QQ 音乐 / 主流播放器都有的习惯操作）。
+            // 事件挂在滚动容器上做委托，切歌重渲染歌词后依然有效。
+            const lyricsBox = document.getElementById('lyrics-scroll');
+            if (lyricsBox) {
+                lyricsBox.addEventListener('click', (e) => {
+                    const line = e.target.closest ? e.target.closest('.lyrics-line') : null;
+                    const list = this.currentLyrics;
+                    if (!line || !list) return;
+                    const item = list[Number(line.dataset.i)];
+                    if (!item || typeof item.time !== 'number') return;
+                    if (!audio.duration) return;
+                    audio.currentTime = Math.min(item.time, Math.max(0, audio.duration - 0.3));
+                    this.updateLyrics(audio.currentTime);
+                });
+            }
+
             // 歌词跟着音频时钟走 rAF，而不是依赖 timeupdate（后者约 4 次/秒，
             // 高亮最多会晚 250ms，听感就是「歌词比人声慢」）。
+            // 播放器滚出视口时只留一个空转的 rAF，不做 DOM 写。
             let lyricRaf = 0;
             const tickLyrics = () => {
-                this.updateLyrics(audio.currentTime);
+                if (this._musicVisible !== false) this.updateLyrics(audio.currentTime);
                 lyricRaf = requestAnimationFrame(tickLyrics);
             };
             audio.addEventListener('play', () => {

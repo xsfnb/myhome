@@ -85,18 +85,21 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* 氛围光斑：原来用 filter: blur(60px) 把 200% 大小的层糊开，
+   等于每帧都要重新栅格化一张 2 倍视口大小、带 60px 模糊的图层，
+   是整页 GPU 占用最大的一项。改用 closest-side 的径向渐变，
+   边缘本身就是柔的，观感几乎一样，但这层现在只在首帧栅格化一次，
+   之后只靠 transform 平移（合成器完成，不再重绘）。 */
 body::before {
   content: '';
   position: fixed;
-  inset: -50%;
-  width: 200%;
-  height: 200%;
-  background: 
-    radial-gradient(circle at 20% 30%, rgba(0, 122, 255, 0.15) 0%, transparent 40%),
-    radial-gradient(circle at 80% 70%, rgba(255, 50, 150, 0.1) 0%, transparent 40%),
-    radial-gradient(circle at 50% 50%, rgba(100, 200, 255, 0.08) 0%, transparent 50%);
-  filter: blur(60px);
+  inset: -20%;
+  background:
+    radial-gradient(closest-side circle at 20% 30%, rgba(0, 122, 255, 0.15), transparent 100%),
+    radial-gradient(closest-side circle at 80% 70%, rgba(255, 50, 150, 0.1), transparent 100%),
+    radial-gradient(closest-side circle at 50% 50%, rgba(100, 200, 255, 0.08), transparent 100%);
   animation: ambient-drift 30s ease-in-out infinite alternate;
+  will-change: transform;
   z-index: -3;
   pointer-events: none;
 }
@@ -108,14 +111,16 @@ body::before {
   100% { transform: translate(0, 0) rotate(0deg) scale(1); }
 }
 
+/* 噪点层：原本用 mix-blend-mode: overlay 跟整页混合，
+   这意味着下面任何一层动（氛围光斑、壁纸视差、歌词重绘）都要重做一次全屏混合。
+   2.5% 的不透明度下，混合与直接叠加几乎看不出差别，去掉 blend 就省掉整屏混合通道。 */
 .noise-overlay {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 9000;
-  opacity: 0.025;
+  opacity: 0.03;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay;
 }
 
 body::after {
@@ -275,6 +280,9 @@ main.bento-grid {
   display: grid;
   gap: 1.25rem;
   grid-template-columns: repeat(4, 1fr);
+  /* 前两行等分：右列「状态条 + 联系方式」与左侧 profile 卡上下对齐，
+     三张卡不再因为内容多少而错位（内容更多的卡决定行高，另一张跟着撑开） */
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   position: relative;
   z-index: 2;
   margin: auto;
@@ -293,8 +301,11 @@ main.bento-grid {
     inset 0 1px 1px rgba(255,255,255,0.08),
     0 8px 32px rgba(0,0,0,0.08), 
     0 2px 8px rgba(0,0,0,0.04);
-  backdrop-filter: blur(40px) saturate(180%) brightness(1.05);
-  -webkit-backdrop-filter: blur(40px) saturate(180%) brightness(1.05);
+  /* 毛玻璃：半径 40px→16px、去掉 brightness()。
+     backdrop-filter 的代价随模糊半径呈平方级增长，而且每帧都要重新采样背景；
+     16px 的观感跟 40px 在卡片尺度上几乎没差别，GPU 开销能降到原来的 1/6 左右。 */
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
   transition: box-shadow 0.3s cubic-bezier(0.23, 1, 0.32, 1), border-color 0.15s ease, transform 0.1s ease-out;
   position: relative;
   overflow: hidden;
@@ -365,8 +376,9 @@ main.bento-grid {
 
 .avatar-container {
   position: relative;
-  width: 140px;
-  height: 140px;
+  /* 右列改成两块等高后 profile 卡会被撑高，头像放大到 176 让卡片不至于空 */
+  width: 176px;
+  height: 176px;
 }
 
 .avatar-container::before {
@@ -442,7 +454,7 @@ main.bento-grid {
   display: flex;
   flex-direction: column;
   justify-content: space-evenly;
-  gap: 0.5rem;
+  gap: 0.4rem;
 }
 
 .stat-item {
@@ -460,7 +472,8 @@ main.bento-grid {
 .stat-item:hover {
   background: rgba(255, 255, 255, 0.06);
   border-color: var(--glass-border);
-  transform: translateX(4px);
+  /* 同样用内边距代替 translateX，避免悬停时盒子自己跑出指针 */
+  padding-left: 1.15rem;
 }
 
 .stat-item i {
@@ -474,6 +487,22 @@ main.bento-grid {
 
 .stat-item:hover i {
   transform: scale(1.2) rotate(-5deg);
+}
+
+/* 兜底行（天气 / 定位取不到时）：保留占位但明显弱化，别看起来像真的内容 */
+.stat-item.is-fallback {
+  opacity: 0.45;
+}
+
+.stat-item.is-fallback i {
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+
+.stat-item.is-fallback:hover {
+  padding-left: 0.9rem;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: transparent;
 }
 
 .contact-card {
@@ -506,8 +535,11 @@ main.bento-grid {
   [data-theme="dark"] .grid-item .project-desc,
   [data-theme="dark"] .grid-item .hobby-text,
   [data-theme="dark"] .grid-item .music-title,
+  [data-theme="dark"] .grid-item .music-artist,
+  [data-theme="dark"] .grid-item .player-eyebrow,
+  [data-theme="dark"] .grid-item .art-caption,
+  [data-theme="dark"] .grid-item .playlist-item,
   [data-theme="dark"] .grid-item .stat-item,
-  [data-theme="dark"] .grid-item .music-meta,
   [data-theme="dark"] .grid-item .time-display,
   [data-theme="dark"] .grid-item .volume-percent,
   [data-theme="dark"] .grid-item .lyrics-line {
@@ -534,24 +566,13 @@ main.bento-grid {
     text-shadow: 0 1px 5px rgba(0, 0, 0, 0.85);
   }
 
-  /* 播放列表弹窗：浮层要压住下面的播放器，所以不跟卡片一起透明 */
-  .playlist-popup {
-    background: linear-gradient(180deg, #191920 0%, #0d0d12 100%) !important;
-    border-color: rgba(255, 255, 255, 0.1) !important;
-    backdrop-filter: blur(40px) saturate(160%) !important;
-    -webkit-backdrop-filter: blur(40px) saturate(160%) !important;
-  }
-
-  [data-theme="light"] .playlist-popup {
-    background: linear-gradient(180deg, #ffffff 0%, #f6f6fa 100%) !important;
-    border-color: rgba(0, 0, 0, 0.08) !important;
-  }
+  /* 播放列表与音量：v2 起改成卡内折叠面板 + 发丝线控件，不再需要独立浮层的玻璃底 */
 
   /* 语言菜单：同样保留玻璃 */
   .lang-menu {
     background: var(--glass-bg) !important;
-    backdrop-filter: blur(40px) saturate(180%) !important;
-    -webkit-backdrop-filter: blur(40px) saturate(180%) !important;
+    backdrop-filter: blur(16px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
   }
 }
 
@@ -662,7 +683,7 @@ main.bento-grid {
   border: 1px solid var(--glass-border);
   border-radius: 1.25rem;
   box-shadow: var(--shadow), 0 20px 60px rgba(0,0,0,0.3);
-  backdrop-filter: blur(40px);
+  backdrop-filter: blur(16px);
   z-index: 200;
   overflow: hidden;
   min-width: 130px;
@@ -709,367 +730,206 @@ main.bento-grid {
 
 .lang-menu button:hover::before { opacity: 0.1; }
 
+/* ============================================================
+   音乐卡片 v2（2026-12）
+   改造思路：
+   · 一列控件硬塞进一行 → 封面 / 信息 / 频谱 / 时间轴 / 传送带，五层信息各就各位
+   · 卡片内不再叠第二层玻璃 → 只用发丝线与文字层级（暗色桌面卡片本身是透明的）
+   · 单一强调色 + 等宽数字 + 大写字距微标签（参考 tamago.network 的编号感、
+     deepseek 官网的克制与留白），动效只保留「播放中」这一条主线
+   ============================================================ */
+
 .music-card {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 2rem !important;
+  gap: 1.05rem;
+  padding: 1.75rem 1.9rem !important;
   position: relative;
+  overflow: visible !important;
+  z-index: 5;
 }
 
-.custom-music-player {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
+/* ---------- 第一排：封面 + 播放器主体 ---------- */
+.player-top {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 1.8rem;
+  align-items: start;
   width: 100%;
-  justify-content: center;
+}
+
+.player-art {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.vinyl-record {
+  width: 148px;
+  height: 148px;
+  border-radius: 20px;
+  overflow: hidden;
   position: relative;
+  background:
+    radial-gradient(120% 120% at 18% 10%, rgba(255, 255, 255, 0.16), transparent 58%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02));
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.13);
+  transition: transform 0.5s var(--spring-smooth), box-shadow 0.5s var(--spring-smooth);
 }
 
-.control-group {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-  flex-shrink: 0;
+.vinyl-record:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 20px 42px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
 
-.player-controls {
-  flex: 1 1 200px;
-  min-width: 170px;
-  margin: 0;
-  touch-action: none;
+/* 播放中：一道缓慢的掠光，像唱片表面反光 */
+.vinyl-record::after {
+  content: '';
+  position: absolute;
+  inset: -30%;
+  background: linear-gradient(112deg, transparent 38%, rgba(255, 255, 255, 0.2) 50%, transparent 62%);
+  transform: translateX(-115%);
+  pointer-events: none;
 }
 
-.volume-control-horizontal {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  border-radius: 100px;
-  padding: 0.3rem 0.8rem;
-  backdrop-filter: blur(10px);
-  transition: background 0.2s ease;
-  flex-shrink: 0;
+.music-card.playing .vinyl-record::after {
+  animation: art-sheen 7.5s ease-in-out infinite;
 }
 
-@media (max-width: 640px) {
-  .custom-music-player {
-    flex-direction: column;
-    gap: 1rem;
-  }
-  .control-group {
-    order: 1;
-    width: 100%;
-    justify-content: center;
-  }
-  .player-controls {
-    order: 2;
-    width: 100%;
-    flex: 0 0 auto;
-  }
-  .volume-control-horizontal {
-    order: 3;
-    align-self: center;
-  }
+@keyframes art-sheen {
+  0%, 58% { transform: translateX(-115%); }
+  84%, 100% { transform: translateX(115%); }
 }
 
-.play-pause-btn,
-.prev-btn,
-.next-btn,
-.playlist-btn {
-  background: none;
-  border: none;
-  font-size: 1.5rem;
-  color: var(--text-primary);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 150ms var(--spring-bounce);
-  width: 48px;
-  height: 48px;
+.vinyl-record .track-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 没有封面时不要露出破图图标和 alt 文字，直接显示渐变底 */
+.vinyl-record .track-cover:not([src]) { display: none; }
+
+.art-caption {
   display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  position: relative;
+  gap: 0.42rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  opacity: 0.72;
+  white-space: nowrap;
 }
 
-.play-pause-btn:hover,
-.prev-btn:hover,
-.next-btn:hover,
-.playlist-btn:hover {
-  color: var(--accent);
-  transform: scale(1.2);
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: 0 0 20px rgba(0, 122, 255, 0.2);
-}
+.caption-sep { opacity: 0.4; }
 
-.play-pause-btn:active,
-.prev-btn:active,
-.next-btn:active,
-.playlist-btn:active {
-  transform: scale(0.9);
-}
-
-.play-pause-btn {
-  font-size: 1.8rem;
-  background: linear-gradient(135deg, var(--accent), #0051d5);
-  color: white;
-  box-shadow: 0 4px 15px rgba(0, 122, 255, 0.3);
-}
-
-.play-pause-btn:hover {
-  color: white;
-  box-shadow: 0 6px 25px rgba(0, 122, 255, 0.5);
-}
-
-.music-info {
-  margin-bottom: 0.8rem;
+/* ---------- 播放器主体 ---------- */
+.player-main {
   display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.player-eyebrow {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: 1rem;
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  opacity: 0.62;
 }
 
-.music-meta {
+.eyebrow-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+/* 小标题前的一根强调色短线：整张卡唯一允许「装饰」的地方 */
+.eyebrow-label::before {
+  content: '';
+  width: 14px;
+  height: 1px;
+  background: var(--accent);
+  opacity: 0.85;
+}
+
+.track-index {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.18em;
+}
+
+.music-title-row {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.music-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
 }
 
 .music-title {
-  font-size: 1rem;
+  font-size: 1.12rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 200px;
-  letter-spacing: -0.01em;
+  max-width: 100%;
 }
 
-.time-display {
-  font-size: 0.85rem;
+.music-artist {
+  font-size: 0.76rem;
   color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  font-feature-settings: "tnum";
+  letter-spacing: 0.02em;
   white-space: nowrap;
-}
-
-.progress-bar-container {
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 100px;
-  height: 6px;
-  cursor: pointer;
-  position: relative;
-  overflow: visible;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
-.progress-bar {
-  background: linear-gradient(90deg, var(--accent), #5ac8fa);
-  width: 0;
-  height: 100%;
-  border-radius: 100px;
-  position: relative;
-  box-shadow: 0 0 10px var(--accent-glow);
-  transition: width 0.1s linear;
-}
-
-.progress-bar::after {
-  content: '';
-  position: absolute;
-  right: -6px;
-  top: 50%;
-  transform: translateY(-50%) scale(0);
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 0 15px var(--accent-glow), 0 2px 8px rgba(0,0,0,0.2);
-  transition: transform var(--duration-fast) var(--spring-bounce);
-  pointer-events: none;
-}
-
-.progress-bar-container:hover .progress-bar::after,
-.progress-bar-container:active .progress-bar::after {
-  transform: translateY(-50%) scale(1);
-}
-
-.playlist-popup {
-  position: absolute;
-  bottom: 100px;
-  left: 20px;
-  width: calc(100% - 40px);
-  max-height: 280px;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  border-radius: 1.5rem;
-  box-shadow: var(--shadow), 0 -20px 60px rgba(0,0,0,0.4);
-  backdrop-filter: blur(50px);
-  z-index: 100;
-  padding: 1.25rem;
-  overflow-y: auto;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(20px) scale(0.96);
-  transition: all var(--duration-normal) var(--spring-bounce);
-}
-
-.playlist-popup.show {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0) scale(1);
-}
-
-.playlist-header {
-  font-size: 0.8rem;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  margin-bottom: 1rem;
-  font-weight: 700;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--glass-border);
-}
-
-.playlist-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.playlist-item {
-  padding: 0.875rem 1rem;
-  border-radius: 0.875rem;
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.95rem;
-  transition: background-color 150ms ease, color 150ms ease;
-  margin-bottom: 0.25rem;
-  font-weight: 500;
-  position: relative;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.playlist-item::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--accent);
-  transform: scaleY(0);
-  transition: transform var(--duration-fast) var(--spring-bounce);
-  border-radius: 0 4px 4px 0;
-}
+.music-artist:empty { display: none; }
 
-.playlist-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.playlist-item:hover::before {
-  transform: scaleY(1);
-}
-
-.playlist-item.active {
-  background: rgba(0, 122, 255, 0.15);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.playlist-item.active::before {
-  transform: scaleY(1);
-}
-
-.playlist-item .fa-play {
-  font-size: 0.75em;
-  margin-right: 0.5rem;
-  opacity: 0;
-  transition: opacity 150ms ease;
-}
-
-.playlist-item.active .fa-play,
-.playlist-item:hover .fa-play {
-  opacity: 1;
-}
-
-.volume-slider-horizontal {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 60px;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 100px;
-  outline: none;
-  transition: width 0.3s;
-  flex-shrink: 0;
-}
-
-.volume-slider-horizontal::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: white;
-  cursor: pointer;
-  border: 2px solid var(--accent);
-  box-shadow: 0 0 8px var(--accent-glow);
-}
-
-.volume-slider-horizontal::-moz-range-track {
-  height: 4px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 100px;
-  border: none;
-}
-
-.volume-slider-horizontal::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: white;
-  border: 2px solid var(--accent);
-  cursor: pointer;
-}
-
-.volume-percent {
-  font-size: 0.7rem;
-  color: var(--text-secondary);
-  min-width: 32px;
-  text-align: center;
-  font-weight: 500;
-}
-
+/* 播放中的三根小柱子，跟着播放/暂停停下 */
 .music-icon-anim {
   display: flex;
   align-items: flex-end;
-  gap: 3px;
-  height: 18px;
+  gap: 2px;
+  height: 14px;
+  flex: none;
+  opacity: 0.4;
+  transition: opacity 0.3s ease;
 }
 
 .music-icon-anim span {
-  width: 4px;
-  background: linear-gradient(to top, var(--accent), #5ac8fa);
+  width: 3px;
   border-radius: 2px;
-  animation: wave 1.2s infinite ease-in-out;
+  background: var(--accent);
   box-shadow: 0 0 8px var(--accent-glow);
+  animation: wave 1.2s infinite ease-in-out;
 }
 
-.music-icon-anim span:nth-child(1) { height: 8px; animation-delay: 0s; }
-.music-icon-anim span:nth-child(2) { height: 16px; animation-delay: 0.15s; }
-.music-icon-anim span:nth-child(3) { height: 12px; animation-delay: 0.3s; }
+.music-icon-anim span:nth-child(1) { height: 6px; animation-delay: 0s; }
+.music-icon-anim span:nth-child(2) { height: 13px; animation-delay: 0.15s; }
+.music-icon-anim span:nth-child(3) { height: 9px; animation-delay: 0.3s; }
 
 @keyframes wave {
-  0%, 100% { height: 6px; opacity: 0.6; }
-  50% { height: 18px; opacity: 1; }
+  0%, 100% { height: 5px; opacity: 0.6; }
+  50% { height: 14px; opacity: 1; }
 }
 
 audio {
@@ -1082,151 +942,518 @@ audio {
   position: absolute !important;
 }
 
-.music-hobby-row {
+/* ---------- 频谱：一条横贯的声纹，左右两端渐隐 ---------- */
+.spectrum {
+  width: 100%;
+  height: 30px;
+  display: block;
+  margin: 0.35rem 0 0.15rem;
+  opacity: 0.5;
+  transition: opacity 0.45s ease;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%);
+}
+
+.music-card.playing .spectrum { opacity: 0.92; }
+
+/* ---------- 时间轴 ---------- */
+.progress-bar-container {
+  position: relative;
+  padding: 9px 0;
+  cursor: pointer;
+  touch-action: none;
+  border-radius: 8px;
+}
+
+.progress-track {
+  position: relative;
+  height: 3px;
+  border-radius: 100px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: height 0.22s var(--spring-smooth), background 0.2s ease;
+}
+
+.progress-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 100px;
+  background: linear-gradient(90deg, var(--accent), #5ac8fa);
+  box-shadow: 0 0 12px var(--accent-glow);
+  transition: width 0.08s linear;
+}
+
+/* 拖动手柄只在悬停/聚焦时出现，平时是一条安静的细线 */
+.progress-bar::after {
+  content: '';
+  position: absolute;
+  right: -4px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 12px var(--accent-glow), 0 1px 4px rgba(0, 0, 0, 0.4);
+  transform: translateY(-50%) scale(0);
+  transition: transform 0.28s var(--spring-bounce);
+  pointer-events: none;
+}
+
+.progress-bar-container:hover .progress-track { height: 5px; }
+
+.progress-bar-container:hover .progress-bar::after,
+.progress-bar-container:focus-visible .progress-bar::after {
+  transform: translateY(-50%) scale(1);
+}
+
+.progress-bar-container:focus-visible { outline: none; }
+.progress-bar-container:focus-visible .progress-track {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18);
+}
+
+.time-display {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.5rem;
-  width: 100%;
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  letter-spacing: 0.06em;
+  margin-top: 0.15rem;
 }
 
-.music-hobby-row .custom-music-player {
-  flex: 1 1 auto;
+/* ---------- 传送带：左留白 / 中间播放控制 / 右侧列表 + 音量 ---------- */
+.player-transport {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
   min-width: 0;
 }
 
-.music-divider {
-  flex-shrink: 0;
-  width: 1px;
-  height: 72px;
-  background: linear-gradient(180deg, transparent, var(--glass-border), transparent);
-}
-
-.hobby-inline {
+.control-group {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  flex-shrink: 0;
-  padding-right: 0.25rem;
-}
-
-.hobby-text-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
   gap: 0.35rem;
+  grid-column: 2;
+  justify-self: center;
+  flex: none;
 }
 
-.hobby-text {
-  font-size: 1.05rem;
+.transport-tail {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  grid-column: 3;
+  justify-self: end;
+  min-width: 0;
+}
+
+.prev-btn,
+.next-btn,
+.playlist-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text-primary);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.hobby-icon-container {
-  position: relative;
-  width: 88px;
-  height: 88px;
+  font-size: 0.82rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02));
-  border-radius: 20px;
-  box-shadow: inset 0 1px 1px rgba(255,255,255,0.15), 0 8px 20px rgba(0,0,0,0.25), 0 0 0 1px rgba(255,255,255,0.05);
-  border: 1px solid var(--glass-border);
-  overflow: hidden;
-  transition: transform var(--duration-fast) var(--spring-smooth),
-              box-shadow var(--duration-fast) var(--spring-smooth),
-              border-color var(--duration-fast) ease;
+  cursor: pointer;
+  flex: none;
+  transition: transform 0.26s var(--spring-bounce),
+              background 0.2s ease,
+              border-color 0.2s ease,
+              color 0.2s ease;
 }
 
-/* 只有鼠标真的落在封面上才轻微抬升：整卡 hover 时不动，
-   否则鼠标划过播放器 / 播放列表时封面会跟着乱跳。 */
-.hobby-icon-container:hover {
-  transform: translateY(-2px) scale(1.03);
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2), 0 14px 28px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.08);
+.prev-btn:hover,
+.next-btn:hover,
+.playlist-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.prev-btn:active,
+.next-btn:active,
+.playlist-btn:active { transform: scale(0.94); }
+
+/* 列表按钮展开时保持高亮，告诉用户面板从哪来 */
+.playlist-btn[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.18);
+  color: var(--accent);
 }
 
-/* 正方形专辑封面（不旋转）。加载失败时显示占位渐变。 */
-.vinyl-record {
-  width: 100%;
-  height: 100%;
-  border-radius: 16px;
-  overflow: hidden;
-  position: relative;
-  background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.02));
-}
-
-.vinyl-record .track-cover {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* 没有封面时（src 被移除 / 加载失败）不要显示浏览器的破图图标和 alt 文字，
-   直接露出 .vinyl-record 的渐变底 */
-.vinyl-record .track-cover:not([src]) { display: none; }
-
-/* ========== 常驻歌词区 ========== */
-.lyrics-area {
-  margin-top: 1.25rem;
-  height: 13.5em;
-  overflow: hidden;
-  position: relative;
-  border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--glass-border);
-  padding: 0.4rem 0;
-}
-
-.lyrics-scroll {
-  height: 100%;
-  overflow-y: auto;
-  text-align: center;
-  /* 细滚动条 */
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
-}
-
-.lyrics-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.lyrics-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
-}
-
-.lyrics-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.lyrics-line {
-  padding: 0.4em 1.5rem;
+.play-pause-btn {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  margin: 0 0.15rem;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 0.95rem;
+  color: #fff;
+  background: linear-gradient(140deg, var(--accent), #0051d5);
+  box-shadow: 0 10px 26px rgba(0, 122, 255, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.28s var(--spring-bounce), box-shadow 0.3s ease;
+}
+
+.play-pause-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 14px 32px rgba(0, 122, 255, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+
+.play-pause-btn:active { transform: scale(0.96); }
+
+/* 图标在按钮内居中：Font Awesome 的基线会让三角看起来偏上 */
+.play-pause-btn i,
+.prev-btn i,
+.next-btn i,
+.playlist-btn i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* ---------- 音量：贴右，无胶囊底，悬停时滑块轻轻变长 ---------- */
+.volume-control-horizontal {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: none;
+  border: none;
+  padding: 0;
+  backdrop-filter: none;
+  flex: none;
+  min-width: 0;
+}
+
+.volume-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
   color: var(--text-secondary);
-  opacity: 0.5;
+  font-size: 0.76rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.volume-icon-btn:hover {
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* range 元素的轨道由伪元素绘制，必须显式给 ::-webkit-slider-runnable-track 上色，
+   只给 input 本身设 background 的话，浅色主题下会出现「只有圆点没有轨道」。 */
+.volume-slider-horizontal {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 72px;
+  height: 14px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  flex: none;
+  transition: width 0.35s var(--spring-smooth);
+}
+
+.volume-control-horizontal:hover .volume-slider-horizontal { width: 92px; }
+
+.volume-slider-horizontal::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 100px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.volume-slider-horizontal::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: #fff;
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 8px var(--accent-glow);
+  cursor: pointer;
+}
+
+.volume-slider-horizontal::-moz-range-track {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 100px;
+}
+
+.volume-slider-horizontal::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff;
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 8px var(--accent-glow);
+  cursor: pointer;
+}
+
+.volume-percent {
+  font-size: 0.6rem;
+  color: var(--text-secondary);
+  min-width: 26px;
+  text-align: right;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- 播放列表：贴在传送带下方展开，不再盖住播放器 ---------- */
+.playlist-popup {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  position: static;
+  inset: auto;
+  width: auto;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  visibility: visible;
+  transition: grid-template-rows 0.42s var(--spring-smooth), opacity 0.3s ease;
+}
+
+.playlist-popup.show {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.playlist-panel {
+  min-height: 0;
+  overflow: hidden;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.playlist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0 0.5rem;
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  opacity: 0.7;
+}
+
+.playlist-count { font-variant-numeric: tabular-nums; letter-spacing: 0.18em; }
+
+.playlist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.3rem;
+  counter-reset: track;
+  max-height: 224px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.playlist-list::-webkit-scrollbar { width: 4px; }
+.playlist-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 2px;
+}
+
+.playlist-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem 0.6rem;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+/* 序号用 CSS 计数器生成，不用为每条曲目在 JS 里拼字符串 */
+.playlist-item::before {
+  counter-increment: track;
+  content: counter(track, decimal-leading-zero);
+  flex: none;
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+}
+
+.playlist-item > span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color 0.18s ease, opacity 0.18s ease;
 }
 
-.lyrics-line.active {
+.playlist-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+}
+
+.playlist-item.active {
   color: var(--accent);
-  opacity: 1;
-  font-weight: 600;
-  text-shadow: 0 0 12px var(--accent-glow);
+  background: rgba(0, 122, 255, 0.12);
 }
 
-/* 作词/作曲/编曲/歌名等元数据行：弱化显示但不隐藏，随歌词一起滚动 */
-.lyrics-line.meta {
-  font-size: 0.78rem;
-  opacity: 0.38;
-  letter-spacing: 0.02em;
+.playlist-item .fa-play {
+  font-size: 0.62em;
+  margin-right: 0.45rem;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.playlist-item.active .fa-play,
+.playlist-item:hover .fa-play { opacity: 1; }
+
+/* ---------- 常驻歌词区：QQ 音乐式滚动歌词 ----------
+   每行两层完全重叠的文字：
+     .lyric-base  未唱部分（暗）
+     .lyric-hit   已唱部分（亮），用 clip-path 按 --p 从左往右揭开
+   --p 由 JS 每帧按「本行开始时间 → 下一行开始时间」的比例写入，
+   所以高亮是连续推进的，而不是逐字跳格。
+   行高固定 36px：只有字号/透明度变化，滚动位置不会因为当前行变大而抖动。 */
+.lyrics-area {
+  margin-top: 0.1rem;
+  height: 168px;
+  overflow: hidden;
+  position: relative;
+  border-radius: 0;
+  background: none;
+  border: none;
+  padding: 0;
+  /* 把每帧的歌词重绘限制在这一块里，不去惊动整张卡片的阴影/描边 */
+  contain: paint;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 10%, #000 90%, transparent 100%);
+}
+
+.lyrics-scroll {
+  /* relative：让每行的 offsetTop 以滚动容器为准，居中算法才准 */
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lyrics-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+.lyrics-line {
+  position: relative;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin: 0 auto;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+  opacity: 0.14;
+  cursor: pointer;
+  transition: opacity 0.45s ease,
+              font-size 0.32s var(--spring-smooth),
+              color 0.3s ease;
+}
+
+/* 离当前行越远越淡，形成 QQ 音乐那种前后景层次 */
+.lyrics-line[data-d="0"] { opacity: 1; }
+.lyrics-line[data-d="1"] { opacity: 0.55; }
+.lyrics-line[data-d="2"] { opacity: 0.3; }
+.lyrics-line[data-d="3"] { opacity: 0.14; }
+
+/* 点歌词跳转：给个很轻的悬停反馈，顺手提示这一行可以点 */
+.lyrics-line:hover { opacity: 0.75; }
+.lyrics-line[data-d="0"]:hover { opacity: 1; }
+
+.lyric-base,
+.lyric-hit {
+  display: block;
+  max-width: 100%;
+  white-space: pre;          /* 保留行内的连续空格，跟原歌词排版一致 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+/* 已唱层：同一行文字的另一份，从左侧裁开。
+   已唱部分用亮蓝（不是更白）—— 亮度和未唱部分接近，靠色相区分，
+   在深色壁纸和浅色玻璃上都不会出现「已唱反而比未唱更暗」的倒挂。
+   注意别在这层加 text-shadow：它是每帧重绘的那一层，带模糊的阴影
+   等于每帧重新做一次高斯，演唱时 GPU 占用会明显上去。 */
+.lyric-hit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #74c7ff;
+  /* 默认整行隐藏，播放时由 JS 写行内 clip-path 逐步揭开 */
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+
+/* 当前行整体放大加粗；未唱部分是亮白，已唱部分由上面那层蓝色推进 */
+.lyrics-line[data-d="0"] {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.lyrics-line[data-d="0"] .lyric-base { color: rgba(255, 255, 255, 0.72); }
+
+[data-theme="light"] .lyrics-line[data-d="0"] .lyric-base { color: rgba(0, 0, 0, 0.62); }
+
+[data-theme="light"] .lyric-hit {
+  color: var(--accent);
+  text-shadow: none;
 }
 
 /* 占位层独立于滚动容器，避免被 innerHTML 清空 */
@@ -1238,34 +1465,78 @@ audio {
   justify-content: center;
   color: var(--text-secondary);
   opacity: 0.6;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   z-index: 1;
   pointer-events: none;
 }
 
-.floating-notes {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+/* ---------- 浅色主题：发丝线与轨道反过来，保持同等对比 ---------- */
+[data-theme="light"] .progress-track { background: rgba(0, 0, 0, 0.14); }
+
+/* 注意：::-webkit-* 与 ::-moz-* 不能写在同一个选择器列表里，
+   Chrome 会认为整条规则非法并丢弃（浅色主题的音量轨道就踩过这个坑）。 */
+[data-theme="light"] .volume-slider-horizontal::-webkit-slider-runnable-track {
+  background: rgba(0, 0, 0, 0.18);
 }
 
-.floating-notes .note {
-  position: absolute;
-  color: var(--accent);
-  opacity: 0;
-  filter: drop-shadow(0 0 6px var(--accent-glow));
+[data-theme="light"] .volume-slider-horizontal::-moz-range-track {
+  background: rgba(0, 0, 0, 0.18);
 }
 
-.note-1 { bottom: 6px; left: 6px; font-size: 0.7rem; animation: float-note 3s ease-in-out infinite 0s; }
-.note-2 { bottom: 12px; right: 7px; font-size: 0.55rem; animation: float-note 3s ease-in-out infinite 1s; }
-.note-3 { bottom: 3px; left: 34px; font-size: 0.8rem; animation: float-note 3s ease-in-out infinite 2s; }
+[data-theme="light"] .volume-slider-horizontal::-webkit-slider-thumb {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
 
-@keyframes float-note {
-  0% { transform: translateY(0) scale(0.8) rotate(-15deg); opacity: 0; }
-  15% { opacity: 1; }
-  85% { opacity: 0.6; }
-  100% { transform: translateY(-45px) scale(1.3) rotate(25deg); opacity: 0; }
+[data-theme="light"] .volume-slider-horizontal::-moz-range-thumb {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="light"] .playlist-panel { border-top-color: rgba(0, 0, 0, 0.08); }
+
+[data-theme="light"] .playlist-item:hover { background: rgba(0, 0, 0, 0.05); }
+
+[data-theme="light"] .playlist-item.active { background: rgba(0, 122, 255, 0.1); }
+
+[data-theme="light"] .prev-btn:hover,
+[data-theme="light"] .next-btn:hover,
+[data-theme="light"] .playlist-btn:hover,
+[data-theme="light"] .playlist-btn[aria-expanded="true"] {
+  background: rgba(0, 0, 0, 0.06);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .vinyl-record {
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+/* ---------- 小屏 ---------- */
+@media (max-width: 900px) {
+  .player-top { grid-template-columns: 120px minmax(0, 1fr); gap: 1.4rem; }
+  .vinyl-record { width: 120px; height: 120px; border-radius: 18px; }
+}
+
+@media (max-width: 560px) {
+  .music-card { padding: 1.35rem 1.15rem !important; gap: 0.9rem; }
+  .player-top {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+  }
+  .vinyl-record { width: 84px; height: 84px; border-radius: 15px; }
+  .art-caption { display: none; }
+  .player-main { gap: 0.3rem; }
+  .music-title { font-size: 1rem; }
+  .music-artist { font-size: 0.72rem; }
+  .spectrum { height: 22px; margin: 0.25rem 0 0.1rem; }
+  .play-pause-btn { width: 48px; height: 48px; }
+  .prev-btn, .next-btn, .playlist-btn { width: 34px; height: 34px; }
+  .player-transport { gap: 0.35rem; margin-top: 0.6rem; }
+  .volume-control-horizontal { display: none; }  /* iOS 本来就忽略音量，交给系统音量键 */
+  .lyrics-area { height: 146px; }
+  .lyrics-line { height: 32px; font-size: 0.88rem; }
+  .lyrics-line[data-d="0"] { font-size: 1.06rem; }
 }
 
 .project-card {
@@ -1302,7 +1573,11 @@ audio {
 .project-link:hover {
   background: rgba(255, 255, 255, 0.06);
   border-color: var(--glass-border);
-  transform: translateX(4px);
+  /* 用内边距把内容右推 4px，而不是给整行加 translateX：
+     整行位移会让行左缘跟着动，指针停在该行最左 4px 时会
+     「hover → 行右移 → 指针出界 → hover 取消 → 行移回」反复抖，
+     表现就是偶发 hover 不响应。盒子原地不动就没有这个问题。 */
+  padding-left: 1.25rem;
 }
 
 .project-link-icon {
@@ -1410,7 +1685,7 @@ audio {
   padding: 14px 32px;
   border-radius: 100px;
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(40px);
+  backdrop-filter: blur(16px);
   box-shadow: var(--shadow), 0 10px 40px rgba(0,0,0,0.2);
   transition: all var(--duration-normal) var(--spring-bounce);
   z-index: 2000;
@@ -1466,16 +1741,14 @@ audio {
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .grid-item, .glass-dock, .lang-menu, .playlist-popup,
-  .toast-notification, .volume-control-horizontal {
+  .grid-item, .glass-dock, .lang-menu,
+  .toast-notification {
     background: rgba(24, 24, 28, 0.94);
   }
   [data-theme="light"] .grid-item,
   [data-theme="light"] .glass-dock,
   [data-theme="light"] .lang-menu,
-  [data-theme="light"] .playlist-popup,
-  [data-theme="light"] .toast-notification,
-  [data-theme="light"] .volume-control-horizontal {
+  [data-theme="light"] .toast-notification {
     background: rgba(250, 250, 252, 0.96);
   }
 }
@@ -1496,19 +1769,15 @@ audio {
 body:hover .cursor-glow { opacity: 1; }
 
 @media (max-width: 960px) {
-  main.bento-grid { grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+  /* 窄屏卡片改成竖向排列，取消「前两行等分」，否则 profile 会被强行拉到和状态条一样高 */
+  main.bento-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: auto; gap: 1rem; }
   .profile-card { grid-column: 1 / 3; grid-row: 1 / 2; }
   .stats-card { grid-column: 1 / 3; grid-row: 2 / 3; }
   .contact-card { grid-column: 1 / 3; grid-row: 3 / 4; }
   .music-card { grid-column: 1 / 3; grid-row: 4 / 5; }
   .project-card { grid-column: 1 / 3; grid-row: 5 / 6; }
   .footer-card { grid-column: 1 / 3; grid-row: 6 / 7; }
-  .music-hobby-row { flex-direction: column; align-items: center; gap: 1.5rem; }
-  .music-divider { width: 100%; height: 1px; }
-  .custom-music-player { flex-wrap: wrap; }
-  .playlist-popup { bottom: 110px; }
   .name { font-size: 2rem; }
-  .volume-slider-horizontal { width: 60px; }
 }
 
 @media (max-width: 640px) {
@@ -1516,26 +1785,14 @@ body:hover .cursor-glow { opacity: 1; }
   main.bento-grid { grid-template-columns: 1fr; gap: 1rem; }
   .grid-item { grid-column: 1 / 2 !important; grid-row: auto !important; padding: 1.5rem !important; }
   .glass-dock { top: 1rem; right: 1rem; }
-  .music-title { max-width: 160px; font-size: 1rem; }
-  .custom-music-player { flex-wrap: wrap; justify-content: center; gap: 1.5rem; }
-  .player-controls { width: 100%; order: 3; margin: 0; }
-  .control-group { order: 1; }
-  .volume-control-horizontal { order: 2; padding: 0.2rem 0.5rem; }
-  .music-hobby-row { gap: 1.5rem; }
-  .hobby-inline { gap: 0.75rem; }
-  .hobby-text-block { align-items: center; text-align: center; }
-  .hobby-icon-container { width: 72px; height: 72px; border-radius: 18px; }
   .project-card { padding: 1.5rem !important; }
   .project-link { gap: 0.9rem; padding: 0.6rem 0.75rem; }
   .project-link-icon { width: 40px; height: 40px; font-size: 1.1rem; border-radius: 13px; }
   .project-desc { font-size: 0.8rem; }
   .section-title { margin-right: 0 !important; margin-bottom: 0.5rem !important; }
-  .playlist-popup { max-height: 220px; bottom: 150px; left: 10px; width: calc(100% - 20px); }
   .avatar-container { width: 120px; height: 120px; }
   .name { font-size: 1.8rem; }
   .cursor-glow { display: none; }
-  .volume-slider-horizontal { width: 50px; }
-  .volume-percent { font-size: 0.6rem; min-width: 24px; }
 }
 
 /* ========== Liquid Glass 点缀效果 ========== */
@@ -1575,7 +1832,7 @@ body:hover .cursor-glow { opacity: 1; }
 
 /* 触屏 / 低性能设备：降低毛玻璃强度、暂停大背景动画、隐藏噪点层 */
 @media (hover: none) {
-  .grid-item, .glass-dock, .lang-menu, .playlist-popup {
+  .grid-item, .glass-dock, .lang-menu {
     backdrop-filter: blur(16px) saturate(160%);
     -webkit-backdrop-filter: blur(16px) saturate(160%);
   }
@@ -1623,10 +1880,8 @@ body:hover .cursor-glow { opacity: 1; }
   transform: none;
 }
 
-@keyframes reveal-in {
-  from { opacity: 0; transform: translateY(46px) scale(0.975); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
+/* reveal-in 的关键帧统一定义在文件末尾的「微交互收尾」小节，这里不再重复定义
+   （同一份 keyframes 写两遍时只有后一份生效，容易改错地方） */
 
 /* 名字逐字入场（split-text） */
 .name .char {
@@ -1665,8 +1920,8 @@ body:hover .cursor-glow { opacity: 1; }
   position: absolute;
   inset: 0;
   background: rgba(8, 10, 18, 0.82);
-  backdrop-filter: blur(30px) saturate(160%);
-  -webkit-backdrop-filter: blur(30px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
 }
 
 .menu-list {
@@ -1777,8 +2032,8 @@ body:hover .cursor-glow { opacity: 1; }
 /* 滚动后：一条几乎透明的暗色带 + 发丝分隔线，替代原来的玻璃胶囊 */
 .top-bar.scrolled {
   background: rgba(8, 8, 10, 0.5);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
   border-bottom-color: rgba(255, 255, 255, 0.07);
 }
 
@@ -1902,26 +2157,7 @@ body:hover .cursor-glow { opacity: 1; }
   .glass-dock .control-btn { width: 2rem; height: 2rem; font-size: 0.72rem; }
 }
 
-/* ========== 实时频谱可视化 ========== */
-.spectrum {
-  width: 100%;
-  height: 42px;
-  display: block;
-  margin: 0 0 0.75rem;
-  opacity: 0.85;
-}
-
-/* ========== 歌词逐字卡拉 OK ========== */
-.lyrics-line .char {
-  display: inline-block;
-}
-/* 当前行：文字更亮，已唱到的字用强调色 */
-.lyrics-line.active {
-  color: var(--text-primary);
-}
-.lyrics-line.active .char.lit {
-  color: var(--accent);
-}
+/* ========== 实时频谱可视化（尺寸与遮罩见 .music-card v2 区块） ========== */
 
 /* ========== 壁纸切换转场（从右侧擦入，遮住换图的生硬感） ========== */
 .wallpaper.switching {
@@ -2011,17 +2247,13 @@ body { padding-top: 6.5rem; }
   border-color: rgba(0, 0, 0, 0.2);
 }
 
-/* 统计条更紧凑 */
+/* 统计条更紧凑（行距收紧后，首屏能少占约 40px，右列两块仍然等高） */
 .stat-item {
-  padding: 0.65rem 0.9rem;
+  padding: 0.5rem 0.9rem;
   gap: 0.85rem;
 }
 
-/* 歌词区收窄，让「项目」能进入首屏 */
-.lyrics-area {
-  height: 9em;
-  margin-top: 1rem;
-}
+/* 歌词区高度由 .music-card v2 区块自己控制，这里不再二次覆盖 */
 
 /* 项目区：内容列放宽一点，标题与条目左边缘对齐 */
 .project-text { max-width: 44rem; }
@@ -2093,7 +2325,6 @@ body { padding-top: 6.5rem; }
 @media (max-width: 640px) {
   body { padding-top: 5.25rem; }
   .grid-item { border-radius: 1.25rem; }
-  .lyrics-area { height: 8.5em; }
 }
 
 /* 手机上内容本来就明显可滚，去掉这颗小箭头更干净 */
@@ -2206,15 +2437,11 @@ html:not(.has-cursor) .cursor-ring { display: none; }
 }
 
 /* ---------- 6. 微交互收尾 ---------- */
-/* 入场：位移收小、加一点失焦，落位更「稳」 */
+/* 入场：位移收小、失焦更浅，落位更「安静」
+   （原来 30px / blur 7px 偏重，参考 deepseek 那种几乎不被察觉的出现） */
 @keyframes reveal-in {
-  from { opacity: 0; transform: translateY(30px) scale(0.985); filter: blur(7px); }
+  from { opacity: 0; transform: translateY(18px) scale(0.99); filter: blur(4px); }
   to   { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
-}
-
-/* 播放列表项：悬停时左侧强调条轻轻拉长 */
-.playlist-item::before {
-  transition: transform 0.28s var(--spring-smooth);
 }
 
 /* 项目链接：箭头在悬停时前移，文字略微提亮 */

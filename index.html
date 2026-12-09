@@ -84,7 +84,7 @@
     </style>
 
     <!-- 带版本号，避免浏览器/CDN 继续用旧样式（改版后不刷新就会错位） -->
-    <link rel="stylesheet" href="style.css?v=20261115d">
+    <link rel="stylesheet" href="style.css?v=20261210e">
 </head>
 <body>
     <div class="noise-overlay"></div>
@@ -189,73 +189,80 @@
             <a class="email" href="mailto:example@example.com" data-key="email" role="link">example@example.com</a>
         </div>
 
-        <!-- 音乐播放器 -->
+        <!-- 音乐播放器：封面 / 信息 / 频谱 / 时间轴 / 传送带 -->
         <div class="grid-item music-card" id="music">
             <audio id="bg-music" style="display: none;"></audio>
-            <!-- 实时频谱可视化：播放时跳动 -->
-            <canvas class="spectrum" id="spectrum-canvas" aria-hidden="true"></canvas>
-            
-            <div id="playlist-popup" class="playlist-popup">
-                <div class="playlist-header">播放列表</div>
-                <ul class="playlist-list" id="playlist-list">
-                </ul>
-            </div>
 
-            <div class="music-hobby-row">
-                <div class="custom-music-player">
-                <div class="control-group">
-                    <button class="prev-btn" aria-label="上一首" role="button"><i class="fas fa-step-backward"></i></button>
-                    <button class="play-pause-btn" aria-label="播放/暂停" role="button"><i class="fas fa-play"></i></button>
-                    <button class="next-btn" aria-label="下一首" role="button"><i class="fas fa-step-forward"></i></button>
-                    <button id="playlist-btn" class="playlist-btn" aria-label="播放列表" aria-haspopup="true" aria-expanded="false" role="button" title="播放列表"><i class="fas fa-list"></i></button>
+            <div class="player-top">
+                <div class="player-art">
+                    <div class="vinyl-record">
+                        <!-- 真专辑封面：从 FLAC / MP3 元数据读取，加载失败时隐藏露出渐变盘面 -->
+                        <img id="track-cover" class="track-cover" alt="专辑封面" onerror="this.style.display='none';">
+                    </div>
+                    <div class="art-caption">
+                        <span data-key="hobbyTitle">爱好</span><span class="caption-sep">/</span><span data-key="hobbyMusic">听音乐</span>
+                    </div>
                 </div>
-                
-                <div class="player-controls">
-                    <div class="music-info">
-                        <div class="music-meta">
-                            <span class="music-icon-anim">
-                                <span></span><span></span><span></span>
-                            </span>
+
+                <div class="player-main">
+                    <div class="player-eyebrow">
+                        <span class="eyebrow-label">Now Playing</span>
+                        <span class="track-index" aria-hidden="true">01 / 04</span>
+                    </div>
+
+                    <div class="music-title-row">
+                        <span class="music-icon-anim" aria-hidden="true">
+                            <span></span><span></span><span></span>
+                        </span>
+                        <div class="music-heading">
                             <div class="music-title">Loading...</div>
-                        </div>
-                        <div class="time-display">
-                            <span class="current-time">0:00</span> / <span class="total-time">0:00</span>
+                            <div class="music-artist"></div>
                         </div>
                     </div>
+
+                    <!-- 实时频谱：播放时随低频跳动，暂停时是一条安静的静态声纹 -->
+                    <canvas class="spectrum" id="spectrum-canvas" aria-hidden="true"></canvas>
+
                     <div class="progress-bar-container" role="slider" aria-label="音乐进度" tabindex="0" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
-                        <div class="progress-bar"></div>
+                        <div class="progress-track"><div class="progress-bar"></div></div>
                     </div>
-                </div>
 
-                <div class="volume-control-horizontal">
-                    <button class="control-btn volume-icon-btn" aria-label="音量静音切换" role="button">
-                        <i class="fas fa-volume-high"></i>
-                    </button>
-                    <input type="range" class="volume-slider-horizontal" min="0" max="1" step="0.01" value="1" aria-label="音量调节">
-                    <span class="volume-percent">100%</span>
-                </div>
-            </div>
-                <div class="music-divider"></div>
-                <div class="hobby-inline">
-                    <div class="hobby-icon-container">
-                        <div class="vinyl-record">
-                            <!-- 真专辑封面：从 FLAC 元数据读取，加载失败时隐藏露出假盘面 -->
-                            <img id="track-cover" class="track-cover" alt="专辑封面" onerror="this.style.display='none';">
-                        </div>
-                        <div class="floating-notes">
-                            <i class="fas fa-music note note-1"></i>
-                            <i class="fas fa-music note note-2"></i>
-                            <i class="fas fa-music note note-3"></i>
-                        </div>
-                    </div>
-                    <div class="hobby-text-block">
-                        <div class="section-title fade-text" data-key="hobbyTitle">爱好</div>
-                        <span class="hobby-text fade-text" data-key="hobbyMusic">听音乐</span>
+                    <div class="time-display">
+                        <span class="current-time">0:00</span>
+                        <span class="total-time">0:00</span>
                     </div>
                 </div>
             </div>
 
-            <!-- 常驻歌词区：解析 FLAC 内嵌 LRC，随播放滚动高亮当前行 -->
+            <!-- 传送带整行铺满卡片：中间是播放控制，右侧是列表与音量 -->
+            <div class="player-transport">
+                <div class="control-group">
+                    <button class="prev-btn" aria-label="上一首" role="button"><i class="fas fa-backward-step"></i></button>
+                    <button class="play-pause-btn" aria-label="播放/暂停" role="button"><i class="fas fa-play"></i></button>
+                    <button class="next-btn" aria-label="下一首" role="button"><i class="fas fa-forward-step"></i></button>
+                </div>
+                <div class="transport-tail">
+                    <button id="playlist-btn" class="playlist-btn" aria-label="播放列表" aria-expanded="false" role="button" title="播放列表"><i class="fas fa-list-ul"></i></button>
+                    <div class="volume-control-horizontal">
+                        <button class="volume-icon-btn" aria-label="音量静音切换" role="button">
+                            <i class="fas fa-volume-high"></i>
+                        </button>
+                        <input type="range" class="volume-slider-horizontal" min="0" max="1" step="0.01" value="1" aria-label="音量调节">
+                        <span class="volume-percent">100%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 播放列表：贴在传送带下方展开的折叠面板，不遮挡播放器 -->
+            <div id="playlist-popup" class="playlist-popup">
+                <div class="playlist-panel">
+                    <div class="playlist-header"><span>播放列表</span><span class="playlist-count">04</span></div>
+                    <ul class="playlist-list" id="playlist-list">
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 常驻歌词区：解析音频内嵌 LRC，随播放滚动高亮当前行 -->
             <div class="lyrics-area" id="lyrics-area">
                 <div class="lyrics-placeholder" id="lyrics-placeholder">暂无歌词</div>
                 <div class="lyrics-scroll" id="lyrics-scroll"></div>
@@ -330,6 +337,6 @@
 
     <div id="toast" class="toast-notification" role="status" aria-live="polite"></div>
     
-    <script src="script.js?v=20261210"></script>
+    <script src="script.js?v=20261210e"></script>
 </body>
 </html>
