@@ -1,36 +1,13 @@
 /*!
- * 雨天 (yutian.me) 个人主页样式 - Liquid Glass Design System
+ * 雨天 (yutian.me) 个人主页样式 - Canvas UI 风格 · 纯暗 / 纯白主题
  * 版权所有 © 2026 雨天 · 保留所有权利
  * 源码: https://github.com/xsfnb/myhome
  * 未经授权，禁止商用、二次修改或移除署名。
  */
 
-/*
- * Liquid Glass Design System
- * Spatial Interface with Spring Physics
- */
 
 :root {
-  --bg-light: #f2f2f7;
-  --glass-bg-light: rgba(255, 255, 255, 0.45);
-  --glass-border-light: rgba(255, 255, 255, 0.5);
-  --glass-edge-light: rgba(255, 255, 255, 0.8);
-  --text-primary-light: #000000;
-  --text-secondary-light: rgba(60, 60, 67, 0.55);
-  --shadow-light: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04), inset 0 1px 1px rgba(255,255,255,0.6);
-  
-  --bg-dark: #000000;
-  --glass-bg-dark: rgba(25, 25, 30, 0.4);
-  --glass-border-dark: rgba(255, 255, 255, 0.08);
-  --glass-edge-dark: rgba(255, 255, 255, 0.15);
-  --text-primary-dark: #ffffff;
-  --text-secondary-dark: rgba(235, 235, 245, 0.55);
-  --shadow-dark: 0 25px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255,255,255,0.03), inset 0 1px 1px rgba(255,255,255,0.05);
-  
-  --accent: #007aff;
-  --accent-glow: rgba(0, 122, 255, 0.5);
-  --monitor: #34c759;
-  
+  /* 动效曲线 / 时长 */
   --spring-bounce: cubic-bezier(0.175, 0.885, 0.32, 1.275);
   --spring-smooth: cubic-bezier(0.23, 1, 0.32, 1);
   --duration-fast: 300ms;
@@ -38,26 +15,92 @@
   --duration-slow: 800ms;
 }
 
+/* 纯白主题：白底 + 雾白面板 + 近黑主按钮（参考 canvasui.dev 的 light tokens） */
 [data-theme="light"] {
-  --bg: var(--bg-light);
-  --glass-bg: var(--glass-bg-light);
-  --glass-border: var(--glass-border-light);
-  --glass-edge: var(--glass-edge-light);
-  --text-primary: var(--text-primary-light);
-  --text-secondary: var(--text-secondary-light);
-  --shadow: var(--shadow-light);
-  --spotlight: rgba(0, 122, 255, 0.12);
+  color-scheme: light;
+  --bg: #ffffff;
+  --glass-bg: #f6f6f6;
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-edge: rgba(0, 0, 0, 0.05);
+  --text-primary: #0a0a0a;
+  --text-secondary: #6b6b6b;
+  --shadow: none;
+  --spotlight: transparent;
+  --accent: #171717;
+  --accent-glow: rgba(0, 0, 0, 0.14);
+  --monitor: #171717;
+
+  --canvas-surface: #f6f6f6;
+  --canvas-surface-hover: #efefef;
+  --canvas-border: rgba(0, 0, 0, 0.08);
+  --canvas-border-strong: rgba(0, 0, 0, 0.18);
+  --canvas-hover: rgba(0, 0, 0, 0.05);
+  --canvas-active: rgba(0, 0, 0, 0.08);
+  --canvas-track: rgba(0, 0, 0, 0.12);
+  --canvas-popover: #ffffff;
+  --canvas-primary: #171717;
+  --canvas-primary-fg: #fafafa;
+  --canvas-primary-hover: #000000;
+  --canvas-bar: rgba(255, 255, 255, 0.74);
+  --canvas-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --canvas-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --canvas-shadow-popover: 0 1px 2px rgba(0, 0, 0, 0.04), 0 14px 36px -12px rgba(0, 0, 0, 0.16);
+  --canvas-control-bg: #ededed;
+  --canvas-control-hover: #e2e2e2;
+  --canvas-icon-bg: #ededed;
+  --canvas-icon-hover: #e2e2e2;
+  --canvas-icon-border: rgba(0, 0, 0, 0.04);
+  --canvas-icon-border-hover: rgba(0, 0, 0, 0.12);
+  --canvas-tile-bg: #ffffff;
+  --canvas-tile-hover: #f0f0f0;
+  --canvas-tile-border: rgba(0, 0, 0, 0.08);
+  --canvas-tile-border-hover: rgba(0, 0, 0, 0.16);
+  --canvas-tile-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --canvas-tile-shadow-hover: 0 10px 24px rgba(0, 0, 0, 0.07);
 }
 
+/* 纯暗主题：纯黑底 + 炭灰面板 + 近白主按钮（参考 canvasui.dev 的 dark tokens） */
 [data-theme="dark"] {
-  --bg: var(--bg-dark);
-  --glass-bg: var(--glass-bg-dark);
-  --glass-border: var(--glass-border-dark);
-  --glass-edge: var(--glass-edge-dark);
-  --text-primary: var(--text-primary-dark);
-  --text-secondary: var(--text-secondary-dark);
-  --shadow: var(--shadow-dark);
-  --spotlight: rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+  --bg: #000000;
+  --glass-bg: #141414;
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-edge: rgba(255, 255, 255, 0.10);
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1a1;
+  --shadow: none;
+  --spotlight: transparent;
+  --accent: #fafafa;
+  --accent-glow: rgba(255, 255, 255, 0.18);
+  --monitor: #fafafa;
+
+  --canvas-surface: #141414;
+  --canvas-surface-hover: #1b1b1b;
+  --canvas-border: rgba(255, 255, 255, 0.08);
+  --canvas-border-strong: rgba(255, 255, 255, 0.18);
+  --canvas-hover: rgba(255, 255, 255, 0.06);
+  --canvas-active: rgba(255, 255, 255, 0.10);
+  --canvas-track: rgba(255, 255, 255, 0.16);
+  --canvas-popover: #171717;
+  --canvas-primary: #fafafa;
+  --canvas-primary-fg: #0a0a0a;
+  --canvas-primary-hover: #e5e5e5;
+  --canvas-bar: rgba(0, 0, 0, 0.74);
+  --canvas-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --canvas-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --canvas-shadow-popover: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -12px rgba(0, 0, 0, 0.55);
+  --canvas-control-bg: #222222;
+  --canvas-control-hover: #2c2c2c;
+  --canvas-icon-bg: #262626;
+  --canvas-icon-hover: #303030;
+  --canvas-icon-border: rgba(255, 255, 255, 0.06);
+  --canvas-icon-border-hover: rgba(255, 255, 255, 0.16);
+  --canvas-tile-bg: #0a0a0a;
+  --canvas-tile-hover: #1c1c1c;
+  --canvas-tile-border: rgba(255, 255, 255, 0.08);
+  --canvas-tile-border-hover: rgba(255, 255, 255, 0.18);
+  --canvas-tile-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --canvas-tile-shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.55);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -76,109 +119,16 @@ body {
   padding: 2rem 1.5rem 1.5rem;
   overflow-x: hidden;
   position: relative;
-  /* 注意：不能加 perspective / transform-style。
-     它们会让 position:fixed 的壁纸层相对 body 定位（而非视口），
-     导致滚动时壁纸跟着页面跑，露出黑边。卡片 3D 倾斜由 JS 内联
-     perspective() 提供，不依赖这里的属性。 */
+  /* 注意：不要给 body 加 perspective / transform-style。
+     它们会改变 position:fixed 元素（顶栏、菜单、自定义光标等）的包含块。
+     卡片 3D 倾斜由 JS 内联 perspective() 提供，不依赖这里的属性。 */
   transition: background var(--duration-slow) var(--spring-smooth);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 氛围光斑：原来用 filter: blur(60px) 把 200% 大小的层糊开，
-   等于每帧都要重新栅格化一张 2 倍视口大小、带 60px 模糊的图层，
-   是整页 GPU 占用最大的一项。改用 closest-side 的径向渐变，
-   边缘本身就是柔的，观感几乎一样，但这层现在只在首帧栅格化一次，
-   之后只靠 transform 平移（合成器完成，不再重绘）。 */
-body::before {
-  content: '';
-  position: fixed;
-  inset: -20%;
-  background:
-    radial-gradient(closest-side circle at 20% 30%, rgba(0, 122, 255, 0.15), transparent 100%),
-    radial-gradient(closest-side circle at 80% 70%, rgba(255, 50, 150, 0.1), transparent 100%),
-    radial-gradient(closest-side circle at 50% 50%, rgba(100, 200, 255, 0.08), transparent 100%);
-  animation: ambient-drift 30s ease-in-out infinite alternate;
-  will-change: transform;
-  z-index: -3;
-  pointer-events: none;
-}
-
-@keyframes ambient-drift {
-  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
-  33% { transform: translate(2%, -2%) rotate(2deg) scale(1.05); }
-  66% { transform: translate(-1%, 1%) rotate(-1deg) scale(0.95); }
-  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
-}
-
-/* 噪点层：原本用 mix-blend-mode: overlay 跟整页混合，
-   这意味着下面任何一层动（氛围光斑、壁纸视差、歌词重绘）都要重做一次全屏混合。
-   2.5% 的不透明度下，混合与直接叠加几乎看不出差别，去掉 blend 就省掉整屏混合通道。 */
-.noise-overlay {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9000;
-  opacity: 0.03;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.15) 100%);
-  pointer-events: none;
-  z-index: -1;
-}
-
-/* ========== 静态壁纸（仅暗色模式） ==========
-   层级：壁纸(-4) → 氛围光斑(-3) → 可读性遮罩(-2) → 边缘压暗(-1) → 内容(z2)
-   横屏 / 竖屏各两张：朝向由 CSS 媒体查询决定，JS 只负责在两张之间切换。
-   亮色模式下整体隐藏，保持原有浅色渐变背景。 */
-.wallpaper {
-  position: fixed;
-  inset: 0;
-  z-index: -4;
-  overflow: hidden;
-  background-color: #000;
-  background-image: url("wall-land-1.webp");
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  /* 轻微柔化：照片细节太多时毛玻璃卡片上的文字会糊在背景里 */
-  filter: blur(2px);
-  transform: scale(1.02);
-}
-
-/* 竖屏（手机、竖握平板）：换成竖版构图 */
-@media (orientation: portrait) {
-  .wallpaper { background-image: url("wall-port-1.webp"); }
-}
-
-/* 第二张壁纸：类名由 JS 切换，并持久化到 localStorage */
-.wallpaper.wall-alt { background-image: url("wall-land-2.webp"); }
-
-@media (orientation: portrait) {
-  .wallpaper.wall-alt { background-image: url("wall-port-2.webp"); }
-}
-
-/* 可读性遮罩：中心轻、四周重，保证毛玻璃卡片内的文字清晰 */
-.wallpaper-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 50% 35%, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.40) 65%, rgba(0, 0, 0, 0.72) 100%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.14) 28%, rgba(0, 0, 0, 0.14) 70%, rgba(0, 0, 0, 0.60) 100%);
-}
-
-[data-theme="light"] .wallpaper,
-[data-theme="light"] .wallpaper-overlay,
-[data-theme="light"] #wallpaper-toggle {
-  display: none;
-}
+/* 2026-12-16：氛围光斑、噪点层、暗角等背景装饰已全部移除。
+   背景只跟 --bg 走：纯暗 #000 / 纯白 #fff。 */
 
 /* ========== 访问加载动画：分割帷幕 + 头像 + 进度条 ========== */
 .preloader {
@@ -511,69 +461,6 @@ main.bento-grid {
   align-items: center;
   justify-content: center;
   gap: 1.5rem;
-}
-
-/* ========== PC（>768px）：暗色主题下全部卡片完全透明，透出完整壁纸 ========== */
-@media (min-width: 769px) {
-  /* 仅暗色主题透明；白色主题恢复原玻璃卡片 */
-  [data-theme="dark"] .grid-item {
-    background: transparent !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    border-color: rgba(255, 255, 255, 0.16);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18) !important;
-  }
-
-  /* 透明后文字加投影保证在壁纸上可读。
-     注意 .name 是渐变文字，用 drop-shadow 而非 text-shadow。 */
-  [data-theme="dark"] .grid-item .name {
-    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.75));
-  }
-  [data-theme="dark"] .grid-item .section-title,
-  [data-theme="dark"] .grid-item .footer,
-  [data-theme="dark"] .grid-item .project-name,
-  [data-theme="dark"] .grid-item .project-desc,
-  [data-theme="dark"] .grid-item .hobby-text,
-  [data-theme="dark"] .grid-item .music-title,
-  [data-theme="dark"] .grid-item .music-artist,
-  [data-theme="dark"] .grid-item .player-eyebrow,
-  [data-theme="dark"] .grid-item .art-caption,
-  [data-theme="dark"] .grid-item .playlist-item,
-  [data-theme="dark"] .grid-item .stat-item,
-  [data-theme="dark"] .grid-item .time-display,
-  [data-theme="dark"] .grid-item .volume-percent,
-  [data-theme="dark"] .grid-item .lyrics-line {
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.5);
-  }
-
-  /* 信息条：完全透明，仅靠文字（已加投影） */
-  [data-theme="dark"] .stats-card .stat-item {
-    background: transparent !important;
-    border-color: transparent !important;
-  }
-  [data-theme="dark"] .stats-card .stat-item:hover {
-    background: rgba(0, 0, 0, 0.12);
-  }
-
-  /* 顶部工具栏全透明（仅暗色） */
-  [data-theme="dark"] .glass-dock {
-    background: transparent !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    border-color: rgba(255, 255, 255, 0.14);
-  }
-  [data-theme="dark"] .glass-dock .control-btn {
-    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.85);
-  }
-
-  /* 播放列表与音量：v2 起改成卡内折叠面板 + 发丝线控件，不再需要独立浮层的玻璃底 */
-
-  /* 语言菜单：同样保留玻璃 */
-  .lang-menu {
-    background: var(--glass-bg) !important;
-    backdrop-filter: blur(16px) saturate(150%) !important;
-    -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
-  }
 }
 
 .section-title {
@@ -1132,100 +1019,38 @@ audio {
   line-height: 1;
 }
 
-/* ---------- 音量：贴右，无胶囊底，悬停时滑块轻轻变长 ---------- */
-.volume-control-horizontal {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: none;
-  border: none;
+/* ---------- 静音键：只切换静音 / 取消静音，音量大小调节已移除 ---------- */
+.mute-btn {
+  width: 38px;
+  height: 38px;
   padding: 0;
-  backdrop-filter: none;
-  flex: none;
-  min-width: 0;
-}
-
-.volume-icon-btn {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 50%;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex: none;
-  transition: color 0.2s ease, background 0.2s ease;
+  transition: transform 0.26s var(--spring-bounce), background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
-.volume-icon-btn:hover {
-  color: var(--accent);
-  background: rgba(255, 255, 255, 0.07);
+.mute-btn:hover {
+  color: var(--text-primary);
+  background: var(--canvas-hover);
+  border-color: var(--canvas-border);
+  transform: translateY(-1px);
 }
 
-/* range 元素的轨道由伪元素绘制，必须显式给 ::-webkit-slider-runnable-track 上色，
-   只给 input 本身设 background 的话，浅色主题下会出现「只有圆点没有轨道」。 */
-.volume-slider-horizontal {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 72px;
-  height: 14px;
-  background: transparent;
-  outline: none;
-  cursor: pointer;
-  flex: none;
-  transition: width 0.35s var(--spring-smooth);
-}
+.mute-btn:active { transform: scale(0.94); }
 
-.volume-control-horizontal:hover .volume-slider-horizontal { width: 92px; }
-
-.volume-slider-horizontal::-webkit-slider-runnable-track {
-  height: 3px;
-  border-radius: 100px;
-  background: rgba(255, 255, 255, 0.28);
-}
-
-.volume-slider-horizontal::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 9px;
-  height: 9px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: #fff;
-  border: none;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 8px var(--accent-glow);
-  cursor: pointer;
-}
-
-.volume-slider-horizontal::-moz-range-track {
-  height: 3px;
-  background: rgba(255, 255, 255, 0.28);
-  border-radius: 100px;
-}
-
-.volume-slider-horizontal::-moz-range-thumb {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #fff;
-  border: none;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 8px var(--accent-glow);
-  cursor: pointer;
-}
-
-.volume-percent {
-  font-size: 0.6rem;
-  color: var(--text-secondary);
-  min-width: 26px;
-  text-align: right;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+/* 已静音：图标变为喇叭打叉，并保留一层轻量的按下底色 */
+.mute-btn[aria-pressed="true"] {
+  color: var(--text-primary);
+  background: var(--canvas-active);
+  border-color: var(--canvas-border);
 }
 
 /* ---------- 播放列表：贴在传送带下方展开，不再盖住播放器 ---------- */
@@ -1423,7 +1248,7 @@ audio {
 
 /* 已唱层：同一行文字的另一份，从左侧裁开。
    已唱部分用亮蓝（不是更白）—— 亮度和未唱部分接近，靠色相区分，
-   在深色壁纸和浅色玻璃上都不会出现「已唱反而比未唱更暗」的倒挂。
+   在纯暗与纯白两套主题上都不会出现「已唱反而比未唱更暗」的倒挂。
    注意别在这层加 text-shadow：它是每帧重绘的那一层，带模糊的阴影
    等于每帧重新做一次高斯，演唱时 GPU 占用会明显上去。 */
 .lyric-hit {
@@ -1473,26 +1298,6 @@ audio {
 /* ---------- 浅色主题：发丝线与轨道反过来，保持同等对比 ---------- */
 [data-theme="light"] .progress-track { background: rgba(0, 0, 0, 0.14); }
 
-/* 注意：::-webkit-* 与 ::-moz-* 不能写在同一个选择器列表里，
-   Chrome 会认为整条规则非法并丢弃（浅色主题的音量轨道就踩过这个坑）。 */
-[data-theme="light"] .volume-slider-horizontal::-webkit-slider-runnable-track {
-  background: rgba(0, 0, 0, 0.18);
-}
-
-[data-theme="light"] .volume-slider-horizontal::-moz-range-track {
-  background: rgba(0, 0, 0, 0.18);
-}
-
-[data-theme="light"] .volume-slider-horizontal::-webkit-slider-thumb {
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.08);
-}
-
-[data-theme="light"] .volume-slider-horizontal::-moz-range-thumb {
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.08);
-}
-
 [data-theme="light"] .playlist-panel { border-top-color: rgba(0, 0, 0, 0.08); }
 
 [data-theme="light"] .playlist-item:hover { background: rgba(0, 0, 0, 0.05); }
@@ -1531,13 +1336,18 @@ audio {
   .music-artist { font-size: 0.72rem; }
   .spectrum { height: 22px; margin: 0.25rem 0 0.1rem; }
   .play-pause-btn { width: 48px; height: 48px; }
-  .prev-btn, .next-btn, .playlist-btn { width: 34px; height: 34px; }
+  .prev-btn, .next-btn, .playlist-btn, .mute-btn { width: 34px; height: 34px; }
   .player-transport { gap: 0.35rem; margin-top: 0.6rem; }
-  .volume-control-horizontal { display: none; }  /* iOS 本来就忽略音量，交给系统音量键 */
   .lyrics-area { height: 146px; }
   .lyrics-line { height: 32px; font-size: 0.88rem; }
   .lyrics-line[data-d="0"] { font-size: 1.06rem; }
 }
+
+/* ============================================================
+   项目区 · 横向滚动展示（参考 canvasui.dev 的项目画廊）
+   两行反向无缝跑马灯 + 两端渐隐 + 悬停/聚焦暂停。
+   自动滚动只用 transform（合成器动画），卡片为纯色面，不加实时背景模糊。
+   ============================================================ */
 
 .project-card {
   display: flex;
@@ -1548,91 +1358,228 @@ audio {
 .project-text {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 1.05rem;
   width: 100%;
-  max-width: 600px;
+  max-width: none;
+  min-width: 0;
   margin: 0 auto;
 }
 
 .project-card .section-title {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.1rem;
+}
+
+.project-marquee {
+  /* 卡片宽度/间距集中在这里：桌面 288px，窄屏随视口缩小 */
+  --project-tile-width: 18rem;
+  --project-tile-gap: 1rem;
+  /* 深色：烟熏玻璃。用半透明渐变营造玻璃质感，不做实时背景模糊，滚动更省 GPU */
+  --project-tile-bg:
+    radial-gradient(120% 120% at 0% 0%, rgba(10, 132, 255, 0.20), transparent 52%),
+    linear-gradient(155deg, rgba(46, 52, 70, 0.76), rgba(20, 24, 36, 0.60));
+  --project-tile-border: rgba(255, 255, 255, 0.13);
+  --project-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 22px rgba(0, 0, 0, 0.16);
+  --project-tile-hover-bg:
+    radial-gradient(120% 120% at 0% 0%, rgba(10, 132, 255, 0.30), transparent 56%),
+    linear-gradient(155deg, rgba(62, 70, 94, 0.84), rgba(26, 32, 48, 0.70));
+  --project-tile-hover-border: rgba(120, 190, 255, 0.42);
+  --project-tile-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 16px 34px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(10, 132, 255, 0.10);
+  --project-arrow-bg: rgba(255, 255, 255, 0.065);
+  --project-arrow-border: rgba(255, 255, 255, 0.10);
+  --project-icon-color: #58b2ff;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--project-tile-gap);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding-block: 0.8rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 3.5%, #000 96.5%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 3.5%, #000 96.5%, transparent 100%);
+}
+
+[data-theme="light"] .project-marquee {
+  /* 浅色：乳白液态玻璃 */
+  --project-tile-bg:
+    radial-gradient(120% 120% at 0% 0%, rgba(0, 122, 255, 0.12), transparent 52%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.50));
+  --project-tile-border: rgba(255, 255, 255, 0.88);
+  --project-tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 8px 22px rgba(31, 38, 135, 0.08);
+  --project-tile-hover-bg:
+    radial-gradient(120% 120% at 0% 0%, rgba(0, 122, 255, 0.17), transparent 56%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.68));
+  --project-tile-hover-border: rgba(0, 122, 255, 0.30);
+  --project-tile-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 16px 34px rgba(31, 38, 135, 0.14), 0 0 0 1px rgba(0, 122, 255, 0.08);
+  --project-arrow-bg: rgba(0, 0, 0, 0.045);
+  --project-arrow-border: rgba(0, 0, 0, 0.08);
+  --project-icon-color: var(--accent);
+}
+
+.project-marquee-row {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  /* 无 JS 时退化为可手动横向滑动的列表 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.project-marquee-row::-webkit-scrollbar { display: none; }
+
+/* JS 接管后由外层 .project-marquee 统一裁剪；行本身不再裁剪，给悬停上浮和阴影留空间 */
+.project-marquee.is-ready .project-marquee-row { overflow: visible; }
+
+.project-marquee-track {
+  display: flex;
+  width: max-content;
+}
+
+.project-marquee.is-ready .project-marquee-track {
+  animation: project-marquee-scroll var(--project-marquee-duration, 42s) linear var(--project-marquee-delay, 0s) infinite both;
+  animation-play-state: paused;
+  will-change: transform;
+}
+
+.project-marquee.is-ready.is-in-view .project-marquee-track { animation-play-state: running; }
+
+.project-marquee.is-ready .project-marquee-track-reverse { animation-direction: reverse; }
+
+/* 悬停哪一行就暂停哪一行；键盘聚焦到卡片时也暂停，方便读完再点 */
+@media (hover: hover) and (pointer: fine) {
+  .project-marquee.is-ready .project-marquee-row:hover .project-marquee-track { animation-play-state: paused; }
+}
+.project-marquee.is-ready.is-in-view .project-marquee-track:focus-within { animation-play-state: paused; }
+
+@keyframes project-marquee-scroll {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+
+.project-marquee-list {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  gap: var(--project-tile-gap);
+  margin: 0;
+  padding: 0 var(--project-tile-gap) 0 0;
+  list-style: none;
+}
+
+.project-marquee-item {
+  display: flex;
+  flex: 0 0 var(--project-tile-width);
+  width: var(--project-tile-width);
 }
 
 .project-link {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 0.75rem 1rem;
-  border-radius: 1.25rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.95rem;
+  width: 100%;
+  min-height: 13rem;
+  padding: 1.15rem 1.2rem 1.2rem;
+  border-radius: 1.15rem;
   text-decoration: none;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid transparent;
-  transition: all 200ms var(--spring-smooth);
+  color: inherit;
+  background: var(--project-tile-bg);
+  border: 1px solid var(--project-tile-border);
+  box-shadow: var(--project-tile-shadow);
+  overflow: hidden;
+  transition: transform 0.35s var(--spring-smooth), background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
 }
 
-.project-link:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--glass-border);
-  /* 用内边距把内容右推 4px，而不是给整行加 translateX：
-     整行位移会让行左缘跟着动，指针停在该行最左 4px 时会
-     「hover → 行右移 → 指针出界 → hover 取消 → 行移回」反复抖，
-     表现就是偶发 hover 不响应。盒子原地不动就没有这个问题。 */
-  padding-left: 1.25rem;
+.project-link:hover,
+.project-link:focus-visible {
+  transform: translateY(-4px);
+  background: var(--project-tile-hover-bg);
+  border-color: var(--project-tile-hover-border);
+  box-shadow: var(--project-tile-hover-shadow);
+}
+
+.project-link:focus-visible {
+  outline: 2px solid rgba(120, 190, 255, 0.85);
+  outline-offset: 3px;
 }
 
 .project-link-icon {
   flex-shrink: 0;
-  width: 48px;
-  height: 48px;
-  border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.35rem;
-  color: var(--accent);
-  background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02));
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 1px rgba(255,255,255,0.12);
-  transition: all var(--duration-fast) var(--spring-bounce);
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  font-size: 1.25rem;
+  color: var(--project-icon-color);
+  background: linear-gradient(135deg, rgba(0, 122, 255, 0.26), rgba(0, 122, 255, 0.07));
+  border: 1px solid rgba(0, 122, 255, 0.26);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.18), 0 6px 16px rgba(0, 0, 0, 0.18);
+  transition: transform var(--duration-fast) var(--spring-bounce), box-shadow var(--duration-fast) ease, background var(--duration-fast) ease;
 }
 
-.project-link:hover .project-link-icon {
-  transform: scale(1.08) rotate(-6deg);
-  box-shadow: 0 0 20px var(--accent-glow);
-  border-color: rgba(0, 122, 255, 0.3);
+.project-link:hover .project-link-icon,
+.project-link:focus-visible .project-link-icon {
+  transform: translateY(-2px) scale(1.06) rotate(-5deg);
+  background: linear-gradient(135deg, rgba(0, 122, 255, 0.42), rgba(0, 122, 255, 0.14));
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.22), 0 0 24px var(--accent-glow);
 }
 
 .project-link-text {
-  flex: 1;
-  min-width: 0;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 0.25rem;
+  justify-content: flex-start;
+  gap: 0.38rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .project-name {
-  font-size: 1rem;
+  font-size: 1.02rem;
   font-weight: 600;
+  line-height: 1.4;
   color: var(--text-primary);
   letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .project-desc {
-  font-size: 0.85rem;
+  font-size: 0.82rem;
+  line-height: 1.62;
   color: var(--text-secondary);
-  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .project-arrow {
+  position: absolute;
+  top: 1.12rem;
+  right: 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  font-size: 1.05rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  font-size: 0.82rem;
   color: var(--text-secondary);
-  transition: transform var(--duration-fast) var(--spring-bounce), color var(--duration-fast) ease;
+  background: var(--project-arrow-bg);
+  border: 1px solid var(--project-arrow-border);
+  transition: transform 0.35s var(--spring-smooth), color 0.3s ease, background 0.3s ease, border-color 0.3s ease;
 }
 
-.project-link:hover .project-arrow {
-  transform: translateX(5px);
-  color: var(--accent);
+.project-link:hover .project-arrow,
+.project-link:focus-visible .project-arrow {
+  transform: translateX(4px);
+  color: var(--project-icon-color);
+  background: rgba(0, 122, 255, 0.14);
+  border-color: rgba(0, 122, 255, 0.32);
 }
 
 .footer-card {
@@ -1786,13 +1733,43 @@ body:hover .cursor-glow { opacity: 1; }
   .grid-item { grid-column: 1 / 2 !important; grid-row: auto !important; padding: 1.5rem !important; }
   .glass-dock { top: 1rem; right: 1rem; }
   .project-card { padding: 1.5rem !important; }
-  .project-link { gap: 0.9rem; padding: 0.6rem 0.75rem; }
-  .project-link-icon { width: 40px; height: 40px; font-size: 1.1rem; border-radius: 13px; }
-  .project-desc { font-size: 0.8rem; }
+  .project-marquee { --project-tile-width: clamp(12.5rem, 58vw, 15rem); --project-tile-gap: 0.85rem; }
+  .project-link { padding: 1rem 1.05rem 1.05rem; border-radius: 1.05rem; }
+  .project-link-icon { width: 42px; height: 42px; font-size: 1.12rem; border-radius: 13px; }
+  .project-arrow { top: 1rem; right: 1rem; width: 1.85rem; height: 1.85rem; font-size: 0.78rem; }
+  .project-name { font-size: 0.98rem; }
+  .project-desc { font-size: 0.8rem; line-height: 1.58; }
   .section-title { margin-right: 0 !important; margin-bottom: 0.5rem !important; }
   .avatar-container { width: 120px; height: 120px; }
   .name { font-size: 1.8rem; }
   .cursor-glow { display: none; }
+}
+
+/* 触屏设备没有 hover 暂停：自动跑马灯会让小屏卡片只露一半，改为每行独立的手动横滑 + 吸附，保证卡片完整可读。
+   桌面（含窄窗口）的精细指针仍保留自动滚动与悬停暂停；减小动态效果的用户由文末 prefers-reduced-motion 退化。 */
+@media (hover: none), (pointer: coarse) {
+  .project-marquee,
+  .project-marquee.is-ready {
+    overflow: visible;
+    padding-block: 0.3rem;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .project-marquee.is-ready .project-marquee-track { animation: none !important; transform: none !important; will-change: auto; }
+  .project-marquee .project-marquee-row,
+  .project-marquee.is-ready .project-marquee-row {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-block: 0.2rem;
+  }
+  .project-marquee-item { scroll-snap-align: start; }
+  .project-marquee .project-marquee-list.is-clone,
+  .project-marquee .project-marquee-list[aria-hidden="true"] { display: none; }
 }
 
 /* ========== Liquid Glass 点缀效果 ========== */
@@ -1836,31 +1813,10 @@ body:hover .cursor-glow { opacity: 1; }
     backdrop-filter: blur(16px) saturate(160%);
     -webkit-backdrop-filter: blur(16px) saturate(160%);
   }
-  body::before { animation: none; }
-  .noise-overlay { display: none; }
 }
 
-/* ========== 移动端适配：竖屏强制暗色，壁纸改用竖版构图 ========== */
+/* 移动端不再强制暗色：纯暗 / 纯白两套主题在所有视口可用，顶部主题开关保留。 */
 @media (max-width: 768px) {
-  /* 移动端固定暗色主题，主题切换按钮无意义 */
-  #theme-toggle {
-    display: none !important;
-  }
-
-  /* 手机整屏都被壁纸铺满，遮罩略压暗，保证白字可读 */
-  .wallpaper-overlay {
-    background:
-      radial-gradient(ellipse at 50% 35%, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.38) 70%, rgba(0, 0, 0, 0.72) 100%),
-      linear-gradient(180deg, rgba(0, 0, 0, 0.46) 0%, rgba(0, 0, 0, 0.14) 30%, rgba(0, 0, 0, 0.14) 72%, rgba(0, 0, 0, 0.68) 100%);
-  }
-
-  /* 移动端背景兜底：纯黑 + 光斑氛围，文字白 */
-  body {
-    background: #000 !important;
-    color: #fff !important;
-  }
-
-  /* 移动端菜单项字体稍小 */
   .menu-list a { font-size: 1.6rem; }
 }
 
@@ -2159,15 +2115,6 @@ body:hover .cursor-glow { opacity: 1; }
 
 /* ========== 实时频谱可视化（尺寸与遮罩见 .music-card v2 区块） ========== */
 
-/* ========== 壁纸切换转场（从右侧擦入，遮住换图的生硬感） ========== */
-.wallpaper.switching {
-  animation: visual-swipe 0.65s var(--spring-smooth);
-}
-@keyframes visual-swipe {
-  from { clip-path: inset(0 0 0 100%); }
-  to { clip-path: inset(0 0 0 0); }
-}
-
 /* ========== 滚动进度条 ========== */
 .scroll-progress {
   position: fixed;
@@ -2255,8 +2202,7 @@ body { padding-top: 6.5rem; }
 
 /* 歌词区高度由 .music-card v2 区块自己控制，这里不再二次覆盖 */
 
-/* 项目区：内容列放宽一点，标题与条目左边缘对齐 */
-.project-text { max-width: 44rem; }
+/* 项目区：横向展示占满卡片内宽（列宽限制已随跑马灯改版移除） */
 
 /* 锚点跳转时给固定顶栏留出空间 */
 .grid-item { scroll-margin-top: 6.5rem; }
@@ -2269,7 +2215,7 @@ body { padding-top: 6.5rem; }
   box-shadow: none;
 }
 
-/* 桌面暗色：歌词不再套一个内嵌面板，直接浮在壁纸上，和整卡的通透感一致 */
+/* 桌面暗色：歌词区不套内嵌面板，直接落在素色卡片上 */
 @media (min-width: 769px) {
   [data-theme="dark"] .lyrics-area {
     background: transparent;
@@ -2336,7 +2282,7 @@ body { padding-top: 6.5rem; }
    2026 动效升级：参考近一年 Awwwards 获奖站点与 2026 动画趋势
    1) 双元素自定义光标   2) 主题切换 View Transition 圆形揭示
    3) 卡片聚焦（悬停一张，其余压暗）  4) 名字模糊入场
-   5) 壁纸视差   6) 微交互收尾
+   5) 微交互收尾
    全部尊重 prefers-reduced-motion。
    ============================================================ */
 
@@ -2429,14 +2375,7 @@ html:not(.has-cursor) .cursor-ring { display: none; }
               filter 0.7s ease;
 }
 
-/* ---------- 5. 壁纸视差 ---------- */
-.wallpaper {
-  /* scale 留出余量，视差最多偏移 26px，不会露出黑边 */
-  transform: translate3d(0, var(--wp-shift, 0px), 0) scale(1.06);
-  will-change: transform;
-}
-
-/* ---------- 6. 微交互收尾 ---------- */
+/* ---------- 5. 微交互收尾 ---------- */
 /* 入场：位移收小、失焦更浅，落位更「安静」
    （原来 30px / blur 7px 偏重，参考 deepseek 那种几乎不被察觉的出现） */
 @keyframes reveal-in {
@@ -2444,19 +2383,381 @@ html:not(.has-cursor) .cursor-ring { display: none; }
   to   { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
 }
 
-/* 项目链接：箭头在悬停时前移，文字略微提亮 */
-.project-link .project-arrow {
-  transition: transform 0.35s var(--spring-smooth), opacity 0.3s ease;
-}
-
-.project-link:hover .project-arrow {
-  transform: translateX(5px);
-  opacity: 1;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .cursor-ring { transition: none; }
   .grid-item { transition: none; }
-  .wallpaper { transform: scale(1.02); }
   ::view-transition-new(root) { animation: none; }
+
+  /* 项目墙：停掉自动滚动，改为每行可手动横向滑动，并隐藏循环用的克隆副本 */
+  .project-marquee,
+  .project-marquee.is-ready {
+    overflow: visible;
+    padding-block: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .project-marquee.is-ready .project-marquee-track {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+  .project-marquee .project-marquee-row,
+  .project-marquee.is-ready .project-marquee-row {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-block: 0.2rem;
+  }
+  .project-marquee .project-marquee-row::-webkit-scrollbar { display: none; }
+  .project-marquee .project-marquee-list.is-clone,
+  .project-marquee .project-marquee-list[aria-hidden="true"] { display: none; }
+  .project-link, .project-link-icon, .project-arrow { transition: none; }
+  .project-link:hover { transform: none; }
+}
+
+/* ============================================================
+   Canvas UI 风格 · 纯暗 / 纯白主题（2026-12-16）
+   材质语言参考 canvasui.dev：
+   · 纯色底 + 中性灰表面，不用彩色光斑 / 玻璃高光 / 渐变按钮
+   · 发丝描边、克制圆角、极轻阴影；主要操作用黑白反转
+   · 暗色：纯黑底 / 炭灰面板；亮色：纯白底 / 雾白面板
+   这一层只覆盖外观，不改布局与交互逻辑。
+   ============================================================ */
+
+html { background: var(--bg); }
+
+body {
+  background: var(--bg);
+  color: var(--text-primary);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+::selection { background: var(--text-primary); color: var(--bg); }
+
+/* ---------- 外层卡片：Canvas UI 的 .frame ---------- */
+html[data-theme] .grid-item {
+  background: var(--canvas-surface) !important;
+  border: 1px solid var(--canvas-border) !important;
+  border-radius: 1.125rem !important;
+  box-shadow: var(--canvas-shadow) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.grid-item::before,
+.grid-item::after { display: none !important; }
+
+html[data-theme] .grid-item:hover {
+  background: var(--canvas-surface-hover) !important;
+  border-color: var(--canvas-border-strong) !important;
+  box-shadow: var(--canvas-shadow-hover) !important;
+}
+
+html[data-theme] .music-card.playing {
+  border-color: var(--canvas-border-strong) !important;
+  box-shadow: var(--canvas-shadow-hover) !important;
+}
+
+/* ---------- 加载动画：中性进度条 ---------- */
+.loader-panel { background: var(--bg) !important; }
+.loader-avatar { border-color: var(--canvas-border-strong) !important; box-shadow: none !important; }
+.loader-bar { background: var(--canvas-track) !important; }
+.loader-fill { background: var(--text-primary) !important; box-shadow: none !important; }
+
+/* ---------- 个人卡片 ---------- */
+.avatar-container::before,
+.avatar-container::after { display: none !important; content: none !important; animation: none !important; }
+
+.avatar-img {
+  border: 2px solid var(--canvas-border-strong) !important;
+  background: var(--canvas-icon-bg);
+  box-shadow: none !important;
+}
+
+.name {
+  background: none !important;
+  color: var(--text-primary) !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+  font-weight: 600;
+  text-shadow: none !important;
+  filter: none !important;
+}
+
+.name::after { display: none !important; }
+
+/* ---------- 状态条 ---------- */
+.stat-item {
+  background: var(--canvas-control-bg) !important;
+  border: 1px solid transparent !important;
+  border-radius: 0.625rem !important;
+  color: var(--text-primary);
+}
+
+.stat-item:hover {
+  background: var(--canvas-control-hover) !important;
+  border-color: var(--canvas-border) !important;
+  padding-left: 1.05rem !important;
+}
+
+.stat-item i { color: var(--text-secondary) !important; opacity: 1; }
+.stat-item:hover i { color: var(--text-primary) !important; transform: none !important; }
+
+/* ---------- 主要按钮：黑白反转（Canvas UI 的 .primary） ---------- */
+.email {
+  background: var(--canvas-primary) !important;
+  color: var(--canvas-primary-fg) !important;
+  border: 1px solid transparent !important;
+  border-radius: 0.625rem !important;
+  box-shadow: none !important;
+  padding: 0.78rem 2rem !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transform: none !important;
+}
+
+.email:hover {
+  background: var(--canvas-primary-hover) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.email::before { display: none !important; }
+
+/* ---------- 顶栏与工具钮 ---------- */
+.top-bar.scrolled {
+  background: var(--canvas-bar) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
+  backdrop-filter: blur(24px) saturate(150%) !important;
+  border-bottom-color: var(--canvas-border) !important;
+}
+
+.top-nav a.active::after { box-shadow: none !important; }
+
+.control-btn::before { display: none !important; }
+
+.glass-dock .control-btn {
+  width: 2rem !important;
+  height: 2rem !important;
+  border-radius: 0.625rem !important;
+  background: var(--canvas-control-bg) !important;
+  border: 1px solid var(--canvas-border) !important;
+  color: var(--text-secondary) !important;
+  font-size: 0.78rem !important;
+}
+
+.glass-dock .control-btn:hover {
+  background: var(--canvas-control-hover) !important;
+  border-color: var(--canvas-border-strong) !important;
+  color: var(--text-primary) !important;
+}
+
+/* ---------- 语言弹出菜单：Canvas UI 的 popover ---------- */
+.lang-menu {
+  background: var(--canvas-popover) !important;
+  border: 1px solid var(--canvas-border) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: var(--canvas-shadow-popover) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0.375rem !important;
+}
+
+.lang-menu button {
+  border-radius: 0.5rem !important;
+  color: var(--text-secondary) !important;
+  font-size: 0.86rem !important;
+  padding: 0.6rem 0.9rem !important;
+}
+
+.lang-menu button::before { display: none !important; }
+
+.lang-menu button:hover {
+  background: var(--canvas-hover) !important;
+  color: var(--text-primary) !important;
+  transform: none !important;
+}
+
+/* ---------- 音乐卡片：把透明玻璃件换成素色面 ---------- */
+.vinyl-record {
+  background: var(--canvas-icon-bg) !important;
+  border: 1px solid var(--canvas-border) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+}
+
+.vinyl-record:hover { transform: none !important; box-shadow: none !important; }
+.vinyl-record::after { display: none !important; }
+
+.eyebrow-label::before { background: var(--text-secondary) !important; opacity: 1 !important; }
+
+.music-icon-anim span {
+  background: var(--text-primary) !important;
+  box-shadow: none !important;
+}
+
+.progress-track { background: var(--canvas-track) !important; }
+
+.progress-bar {
+  background: var(--text-primary) !important;
+  box-shadow: none !important;
+}
+
+.progress-bar::after {
+  background: var(--text-primary) !important;
+  box-shadow: none !important;
+}
+
+.progress-bar-container:focus-visible .progress-track { box-shadow: 0 0 0 2px var(--canvas-border-strong) !important; }
+
+.prev-btn:hover,
+.next-btn:hover,
+.playlist-btn:hover,
+.playlist-btn[aria-expanded="true"] {
+  background: var(--canvas-hover) !important;
+  border-color: var(--canvas-border) !important;
+  color: var(--text-primary) !important;
+}
+
+.play-pause-btn {
+  background: var(--canvas-primary) !important;
+  color: var(--canvas-primary-fg) !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+}
+
+.play-pause-btn:hover {
+  background: var(--canvas-primary-hover) !important;
+  box-shadow: none !important;
+}
+
+.mute-btn:hover {
+  color: var(--text-primary) !important;
+  background: var(--canvas-hover) !important;
+  border-color: var(--canvas-border) !important;
+}
+
+.mute-btn[aria-pressed="true"] {
+  color: var(--text-primary) !important;
+  background: var(--canvas-active) !important;
+  border-color: var(--canvas-border) !important;
+}
+
+.playlist-panel { border-top-color: var(--canvas-border) !important; }
+.playlist-list { scrollbar-color: var(--canvas-border-strong) transparent; }
+
+.playlist-item:hover {
+  background: var(--canvas-hover) !important;
+  color: var(--text-primary) !important;
+}
+
+.playlist-item.active {
+  color: var(--text-primary) !important;
+  background: var(--canvas-active) !important;
+}
+
+.lyrics-line[data-d="0"] .lyric-base { color: var(--text-secondary) !important; }
+
+.lyric-hit {
+  color: var(--text-primary) !important;
+  text-shadow: none !important;
+}
+
+/* ---------- 项目墙：Canvas UI 的嵌套 frame（外卡片炭灰 / 内卡片近黑或纯白） ---------- */
+html[data-theme] .project-marquee {
+  --project-tile-bg: var(--canvas-tile-bg);
+  --project-tile-border: var(--canvas-tile-border);
+  --project-tile-shadow: var(--canvas-tile-shadow);
+  --project-tile-hover-bg: var(--canvas-tile-hover);
+  --project-tile-hover-border: var(--canvas-tile-border-hover);
+  --project-tile-hover-shadow: var(--canvas-tile-shadow-hover);
+  --project-arrow-bg: var(--canvas-icon-bg);
+  --project-arrow-border: var(--canvas-icon-border);
+  --project-icon-color: var(--text-primary);
+}
+
+.project-marquee .project-link {
+  border-radius: 1.125rem !important;
+  transition: transform 0.3s var(--spring-smooth), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.3s ease !important;
+}
+
+.project-marquee .project-link-icon {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 0.625rem !important;
+  font-size: 1.1rem !important;
+  color: var(--text-primary) !important;
+  background: var(--canvas-icon-bg) !important;
+  border: 1px solid var(--canvas-icon-border) !important;
+  box-shadow: none !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease !important;
+}
+
+.project-marquee .project-link:hover .project-link-icon,
+.project-marquee .project-link:focus-visible .project-link-icon {
+  transform: none !important;
+  color: var(--text-primary) !important;
+  background: var(--canvas-icon-hover) !important;
+  border-color: var(--canvas-icon-border-hover) !important;
+  box-shadow: none !important;
+}
+
+.project-marquee .project-arrow {
+  width: 1.85rem !important;
+  height: 1.85rem !important;
+  border-radius: 0.5625rem !important;
+  font-size: 0.74rem !important;
+  color: var(--text-secondary) !important;
+  background: var(--canvas-icon-bg) !important;
+  border: 1px solid var(--canvas-icon-border) !important;
+}
+
+.project-marquee .project-link:hover .project-arrow,
+.project-marquee .project-link:focus-visible .project-arrow {
+  color: var(--text-primary) !important;
+  background: var(--canvas-icon-hover) !important;
+  border-color: var(--canvas-icon-border-hover) !important;
+  transform: translateX(4px) !important;
+}
+
+/* ---------- 页脚 ---------- */
+.footer { opacity: 0.9 !important; }
+.footer-copyright { opacity: 0.9 !important; }
+.footer-name-link { color: var(--text-primary) !important; }
+
+/* ---------- 全屏导航：两套主题都保持可读 ---------- */
+.menu-bg {
+  background: var(--canvas-bar) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
+  backdrop-filter: blur(24px) saturate(150%) !important;
+}
+
+.menu-list a { color: var(--text-primary) !important; }
+.menu-list a:hover { color: var(--text-secondary) !important; }
+
+.menu-close {
+  background: var(--canvas-control-bg) !important;
+  border: 1px solid var(--canvas-border) !important;
+  color: var(--text-primary) !important;
+}
+
+.menu-close:hover { background: var(--canvas-control-hover) !important; }
+.menu-footer a { color: var(--text-secondary) !important; }
+.menu-footer a:hover { color: var(--text-primary) !important; }
+
+/* ---------- 滚动进度条 / 自定义光标 ---------- */
+.scroll-progress {
+  background: var(--text-primary) !important;
+  box-shadow: none !important;
+  opacity: 0.8 !important;
+}
+
+.cursor-glow { display: none !important; }
+
+.cursor-ring { border-color: color-mix(in srgb, var(--text-primary) 55%, transparent) !important; }
+
+.cursor-ring.is-active {
+  border-color: var(--text-primary) !important;
+  background-color: color-mix(in srgb, var(--text-primary) 8%, transparent) !important;
 }

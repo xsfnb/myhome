@@ -26,8 +26,8 @@ document.addEventListener("DOMContentLoaded", () => {
             this.initPreloader();
             this.initSpatialEngine();
             this.initTheme();
-            this.initWallpaper();
-            this.initParallax();
+            // 先克隆跑马灯列表，再初始化语言：applyLanguage 会遍历到克隆卡片，四语切换才能同步。
+            this.initProjectMarquee();
             this.initLanguage();
             this.initSharing();
             this.initScrollIndicator();
@@ -122,13 +122,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (next !== bars) { bars = next; idleLevels = buildIdle(next); }
             };
 
-            // --accent 在两个主题下是同一个值，缓存一次即可：
-            // 原来每帧 getComputedStyle 会强制一次样式重算，播放时等于白烧 CPU
+            // --accent 现在随主题反转（暗色白、浅色黑）：缓存一次避免每帧重算样式，
+            // 主题切换时由 applyTheme 派发的 themechange 事件清空缓存并按新颜色重绘。
             let accentCache = '';
             const accentColor = () => {
                 if (!accentCache) {
                     accentCache = getComputedStyle(document.documentElement)
-                        .getPropertyValue('--accent').trim() || '#007aff';
+                        .getPropertyValue('--accent').trim() || '#fafafa';
                 }
                 return accentCache;
             };
@@ -235,6 +235,12 @@ document.addEventListener("DOMContentLoaded", () => {
             audio.addEventListener('pause', stop);
             audio.addEventListener('ended', stop);
             audio.addEventListener('seeked', () => { if (!running) drawBars(idleLevels, 0.75); });
+
+            // 纯暗 ↔ 纯白切换后，静态声纹要立刻换成新主题的对比色；播放中由下一帧自然带上新颜色
+            window.addEventListener('themechange', () => {
+                accentCache = '';
+                if (!running && onScreen) drawBars(idleLevels, 0.75);
+            });
         },
 
         // 滚动进度条：读到哪里显示到哪里
@@ -248,26 +254,6 @@ document.addEventListener("DOMContentLoaded", () => {
             };
             window.addEventListener('scroll', update, { passive: true });
             window.addEventListener('resize', update, { passive: true });
-            update();
-        },
-
-        // 壁纸轻微视差：滚动时背景比内容慢半拍，制造纵深感
-        initParallax() {
-            const wp = document.getElementById('wallpaper');
-            if (!wp) return;
-            if (window.matchMedia('(hover: none)').matches) return;
-            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-            let raf = 0;
-            const update = () => {
-                raf = 0;
-                // 上限 26px，配合 CSS 里的 scale 余量，不会露出黑边
-                const shift = Math.min(window.scrollY * 0.06, 26);
-                wp.style.setProperty('--wp-shift', `${shift.toFixed(2)}px`);
-            };
-            window.addEventListener('scroll', () => {
-                if (!raf) raf = requestAnimationFrame(update);
-            }, { passive: true });
             update();
         },
 
@@ -419,6 +405,36 @@ document.addEventListener("DOMContentLoaded", () => {
             document.addEventListener('mouseout', (e) => {
                 if (e.target.closest && e.target.closest(INTERACTIVE)) ring.classList.remove('is-active');
             }, { passive: true });
+        },
+
+        // 项目墙：横向无缝跑马灯（每行克隆一份列表用于循环；只在进入视口时播放）
+        initProjectMarquee() {
+            const marquee = document.querySelector('.project-marquee');
+            if (!marquee || marquee.classList.contains('is-ready')) return;
+
+            marquee.querySelectorAll('.project-marquee-track').forEach(track => {
+                const list = track.querySelector('.project-marquee-list');
+                if (!list) return;
+                const clone = list.cloneNode(true);
+                clone.classList.add('is-clone');
+                clone.setAttribute('aria-hidden', 'true');
+                // 克隆卡片会被动画带到可视区中央，必须仍可用鼠标/触摸点击；
+                // 只把它移出 Tab 顺序（读屏也会跳过），避免键盘遇到双份链接。
+                clone.querySelectorAll('a, button, [tabindex]').forEach(el => el.setAttribute('tabindex', '-1'));
+                track.appendChild(clone);
+            });
+
+            marquee.classList.add('is-ready');
+
+            // 离开视口自动暂停（CSS 里动画默认 paused，进入视口才 running）
+            if ('IntersectionObserver' in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => marquee.classList.toggle('is-in-view', entry.isIntersecting));
+                }, { rootMargin: '80px 0px' });
+                observer.observe(marquee);
+            } else {
+                marquee.classList.add('is-in-view');
+            }
         },
 
         initRipples() {
@@ -603,23 +619,25 @@ document.addEventListener("DOMContentLoaded", () => {
         initTheme() {
             this.themeToggle = document.getElementById('theme-toggle');
             this.themeToggle.addEventListener('click', () => {
-                const t = (localStorage.getItem('theme') || 'dark') === 'light' ? 'dark' : 'light';
-                this.applyTheme(t, true);
+                const current = document.documentElement.getAttribute('data-theme');
+                this.applyTheme(current === 'light' ? 'dark' : 'light', true);
             });
-            const saved = localStorage.getItem('theme');
+            let saved = null;
+            try { saved = localStorage.getItem('theme'); } catch (e) { /* ignore */ }
             const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            // 移动端固定暗色主题（壁纸会换成竖版构图）
-            const isMobile = window.matchMedia('(max-width: 768px)').matches;
-            this.applyTheme(isMobile ? 'dark' : (saved || (prefersDark ? 'dark' : 'light')));
+            // 纯暗 / 纯白两套主题在所有视口都可用，并记住用户的选择；不再按屏幕宽度强制暗色
+            this.applyTheme(saved === 'light' || saved === 'dark' ? saved : (prefersDark ? 'dark' : 'light'));
         },
 
         applyTheme(theme, animate = false) {
             const commit = () => {
                 document.documentElement.setAttribute('data-theme', theme);
-                localStorage.setItem('theme', theme);
+                try { localStorage.setItem('theme', theme); } catch (e) { /* ignore */ }
                 this.themeToggle.innerHTML = `<i class="fas ${theme === 'light' ? 'fa-moon' : 'fa-sun'}"></i>`;
                 const meta = document.getElementById('theme-color-meta');
-                if (meta) meta.setAttribute('content', theme === 'light' ? '#f2f2f7' : '#000000');
+                if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#000000');
+                // 频谱画布用 JS 缓过主题色，主题变化时通知它清缓存重绘
+                window.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
             };
 
             const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -640,66 +658,12 @@ document.addEventListener("DOMContentLoaded", () => {
             document.startViewTransition(commit);
         },
 
-        // ========== 静态壁纸（横/竖屏各两张，仅暗色模式显示） ==========
-        // 朝向由 CSS 媒体查询决定（wall-land-* / wall-port-*），
-        // JS 只负责在两张之间切换，并把选择记在 localStorage。
-        initWallpaper() {
-            const wp = document.getElementById('wallpaper');
-            const toggle = document.getElementById('wallpaper-toggle');
-            if (!wp || !toggle) return;
-
-            const KEY = 'wallpaper_pick';
-            let saved = 0;
-            try { saved = parseInt(localStorage.getItem(KEY), 10); } catch (e) { /* ignore */ }
-            this.wpAlt = saved === 1;
-
-            const apply = (animate) => {
-                wp.classList.toggle('wall-alt', this.wpAlt);
-                toggle.title = '切换壁纸（当前：第 ' + (this.wpAlt ? 2 : 1) + ' 张）';
-                toggle.setAttribute('aria-label', toggle.title);
-                if (!animate) return;
-                wp.classList.remove('switching');
-                void wp.offsetWidth; // 强制回流，动画才能重新播放
-                wp.classList.add('switching');
-                setTimeout(() => wp.classList.remove('switching'), 700);
-            };
-
-            apply(false);
-
-            toggle.addEventListener('click', () => {
-                this.wpAlt = !this.wpAlt;
-                try { localStorage.setItem(KEY, this.wpAlt ? '1' : '0'); } catch (e) { /* ignore */ }
-                apply(true);
-                this.wpToast('壁纸已切换到第 ' + (this.wpAlt ? 2 : 1) + ' 张');
-            });
-
-            // 空闲时预取另一张（只取当前朝向，不在手机上多跑流量）
-            const warm = () => {
-                const portrait = window.matchMedia('(orientation: portrait)').matches;
-                const img = new Image();
-                img.decoding = 'async';
-                img.src = (portrait ? 'wall-port-' : 'wall-land-') + (this.wpAlt ? 1 : 2) + '.webp';
-            };
-            if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 5000 });
-            else setTimeout(warm, 3000);
-        },
-
-        // 简易 toast 提示（复用页面底部的 #toast 元素）
-        wpToast(msg, duration) {
-            const toast = document.getElementById('toast');
-            if (!toast) return;
-            toast.textContent = msg;
-            toast.classList.add('show');
-            if (this._wpToastTimer) clearTimeout(this._wpToastTimer);
-            this._wpToastTimer = setTimeout(() => toast.classList.remove('show'), duration || 2000);
-        },
-
         initLanguage() {
             this.translations = {
-                zh: { name: "示例用户", contact: "联系方式", email: "example@example.com", footer: "当回忆失去了情感，便成了记忆", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 来自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "当前天气", weatherError: "天气加载失败", weatherFallback: "天气暂时没取到", apiKeyError: "API密钥配置错误", linkCopied: "链接已复制！", hobbyTitle: "爱好", hobbyMusic: "听音乐", loading: "加载中...", musicLoadError: "音乐加载失败", projectTitle: "我的项目", projectName: "弹幕 · 在线弹幕墙", projectDesc: "基于 danmu_api，支持多平台弹幕获取与播放", projectName2: "我的主页 · 开源", projectDesc2: "本站源码已开源至 GitHub，欢迎 Star", projectName3: "Spectroid 汉化 · 液态玻璃 UI", projectDesc3: "音频频谱分析仪汉化补丁，纯 Python 零依赖", projectName4: "光鸭磁力 · 油猴脚本", projectDesc4: "光鸭云盘磁力离线下载，网页端一键推送到云盘", projectName5: "123云盘磁力转存 · 油猴脚本", projectDesc5: "任意站点磁力链接一键转存至 123 云盘", projectName6: "DSH 对话回收站 · 插件", projectDesc6: "删除的对话先进 7 天回收站，随时可恢复" },
-                'zh-TW': { name: "示例用户", contact: "聯絡方式", email: "example@example.com", footer: "當回憶失去了情感，便成了記憶", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 來自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "當前天氣", weatherError: "天氣載入失敗", weatherFallback: "天氣暫時沒取到", apiKeyError: "API金鑰配置錯誤", linkCopied: "連結已複製！", hobbyTitle: "愛好", hobbyMusic: "聽音樂", loading: "載入中...", musicLoadError: "音樂載入失敗", projectTitle: "我的專案", projectName: "彈幕 · 線上彈幕牆", projectDesc: "基於 danmu_api，支援多平台彈幕獲取與播放", projectName2: "我的主頁 · 開源", projectDesc2: "本站原始碼已開源至 GitHub，歡迎 Star", projectName3: "Spectroid 漢化 · 液態玻璃 UI", projectDesc3: "音頻頻譜分析儀漢化補丁，純 Python 零依賴", projectName4: "光鴨磁力 · 油猴腳本", projectDesc4: "光鴨雲盤磁力離線下載，網頁一鍵推送到雲盤", projectName5: "123雲盤磁力轉存 · 油猴腳本", projectDesc5: "任意站點磁力連結一鍵轉存至 123 雲盤", projectName6: "DSH 對話回收站 · 擴充套件", projectDesc6: "刪除的對話先進 7 天回收站，隨時可恢復" },
-                ja: { name: "示例用户", contact: "連絡先", email: "example@example.com", footer: "思い出が感情を失うと、記憶になる", morning: "おはよう", noon: "こんにちは", evening: "こんばんは", from: "{country} からの訪問者様、こんにちは", unknown: "こんにちは、見知らぬ方", visitorFallback: "こんにちは、ようこそ", weatherPrefix: "現在の天気", weatherError: "天気の読み込みに失敗しました", weatherFallback: "天気は取得できませんでした", apiKeyError: "APIキーの設定エラー", linkCopied: "リンクがコピーされました！", hobbyTitle: "趣味", hobbyMusic: "音楽鑑賞", loading: "読み込み中...", musicLoadError: "音楽の読み込みに失敗しました", projectTitle: "私のプロジェクト", projectName: "弾幕 · オンライン弾幕ウォール", projectDesc: "danmu_api ベース、多プラットフォームの弾幕取得に対応", projectName2: "私のホームページ · オープンソース", projectDesc2: "このサイトのソースコードを GitHub で公開中、Star よろしくお願いします", projectName3: "Spectroid 日本語化 · リキッドガラスUI", projectDesc3: "オーディオスペクトラムアナライザー日本語化パッチ、純Python依存なし", projectName4: "光鴨マグネット · ユーザースクリプト", projectDesc4: "光鴨クラウドのマグネットオフラインダウンロード、ワンクリックで保存", projectName5: "123クラウド磁力転送 · ユーザースクリプト", projectDesc5: "任意のサイトのマグネットリンクをワンクリックで 123 クラウドへ転送", projectName6: "DSH 会話ゴミ箱 · プラグイン", projectDesc6: "削除した会話は 7 日間ゴミ箱に保管、いつでも復元可能" },
-                en: { name: "Example User", contact: "Contact", email: "example@example.com", footer: "When memories lose emotion, they become memory", morning: "Good morning", noon: "Good afternoon", evening: "Good evening", from: "Hello, friend from {country}", unknown: "Hello, stranger", visitorFallback: "Hello, friend", weatherPrefix: "Current weather", weatherError: "Failed to load weather", weatherFallback: "Weather unavailable", apiKeyError: "API key configuration error", linkCopied: "Link copied!", hobbyTitle: "Hobby", hobbyMusic: "Listening to Music", loading: "Loading...", musicLoadError: "Music load failed", projectTitle: "My Projects", projectName: "Danmu · Online Danmaku Wall", projectDesc: "Built on danmu_api, fetch danmaku from multiple platforms", projectName2: "My Homepage · Open Source", projectDesc2: "Source code of this site is open-sourced on GitHub, give it a Star", projectName3: "Spectroid L10n · Liquid Glass UI", projectDesc3: "Audio spectrum analyzer localization patch, pure Python, zero dependencies", projectName4: "Guangya Magnet · Userscript", projectDesc4: "Magnet offline download for Guangya Cloud Drive, one-click push", projectName5: "123Pan Magnet Transfer · Userscript", projectDesc5: "Save magnet links from any site to 123Pan in one click", projectName6: "DSH Conversation Recycle Bin · Plugin", projectDesc6: "Deleted conversations go to a 7-day recycle bin, restorable anytime" }
+                zh: { name: "示例用户", contact: "联系方式", email: "example@example.com", footer: "当回忆失去了情感，便成了记忆", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 来自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "当前天气", weatherError: "天气加载失败", weatherFallback: "天气暂时没取到", apiKeyError: "API密钥配置错误", linkCopied: "链接已复制！", hobbyTitle: "爱好", hobbyMusic: "听音乐", loading: "加载中...", musicLoadError: "音乐加载失败", projectTitle: "我的项目", projectName: "弹幕 · 在线弹幕墙", projectDesc: "基于 danmu_api，支持多平台弹幕获取与播放", projectName2: "我的主页 · 开源", projectDesc2: "本站源码已开源至 GitHub，欢迎 Star", projectName3: "Spectroid 汉化 · 液态玻璃 UI", projectDesc3: "音频频谱分析仪汉化补丁，纯 Python 零依赖", projectName4: "光鸭磁力 · 油猴脚本", projectDesc4: "光鸭云盘磁力离线下载，网页端一键推送到云盘", projectName5: "123云盘磁力转存 · 油猴脚本", projectDesc5: "任意站点磁力链接一键转存至 123 云盘", projectName6: "DSH 对话回收站 · 插件", projectDesc6: "删除的对话先进 7 天回收站，随时可恢复", projectName7: "柔光分贝 · 安卓分贝仪", projectDesc7: "纯黑白液态玻璃风格的安卓分贝仪，实时测量、频谱与瀑布图（未校准估算）", projectName8: "更多项目 · GitHub", projectDesc8: "在 GitHub 查看全部开源作品" },
+                'zh-TW': { name: "示例用户", contact: "聯絡方式", email: "example@example.com", footer: "當回憶失去了情感，便成了記憶", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 來自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "當前天氣", weatherError: "天氣載入失敗", weatherFallback: "天氣暫時沒取到", apiKeyError: "API金鑰配置錯誤", linkCopied: "連結已複製！", hobbyTitle: "愛好", hobbyMusic: "聽音樂", loading: "載入中...", musicLoadError: "音樂載入失敗", projectTitle: "我的專案", projectName: "彈幕 · 線上彈幕牆", projectDesc: "基於 danmu_api，支援多平台彈幕獲取與播放", projectName2: "我的主頁 · 開源", projectDesc2: "本站原始碼已開源至 GitHub，歡迎 Star", projectName3: "Spectroid 漢化 · 液態玻璃 UI", projectDesc3: "音頻頻譜分析儀漢化補丁，純 Python 零依賴", projectName4: "光鴨磁力 · 油猴腳本", projectDesc4: "光鴨雲盤磁力離線下載，網頁一鍵推送到雲盤", projectName5: "123雲盤磁力轉存 · 油猴腳本", projectDesc5: "任意站點磁力連結一鍵轉存至 123 雲盤", projectName6: "DSH 對話回收站 · 擴充套件", projectDesc6: "刪除的對話先進 7 天回收站，隨時可恢復", projectName7: "柔光分貝 · 安卓分貝儀", projectDesc7: "純黑白液態玻璃風格的安卓分貝儀，即時測量、頻譜與瀑布圖（未校準估算）", projectName8: "更多專案 · GitHub", projectDesc8: "在 GitHub 查看全部開源作品" },
+                ja: { name: "示例用户", contact: "連絡先", email: "example@example.com", footer: "思い出が感情を失うと、記憶になる", morning: "おはよう", noon: "こんにちは", evening: "こんばんは", from: "{country} からの訪問者様、こんにちは", unknown: "こんにちは、見知らぬ方", visitorFallback: "こんにちは、ようこそ", weatherPrefix: "現在の天気", weatherError: "天気の読み込みに失敗しました", weatherFallback: "天気は取得できませんでした", apiKeyError: "APIキーの設定エラー", linkCopied: "リンクがコピーされました！", hobbyTitle: "趣味", hobbyMusic: "音楽鑑賞", loading: "読み込み中...", musicLoadError: "音楽の読み込みに失敗しました", projectTitle: "私のプロジェクト", projectName: "弾幕 · オンライン弾幕ウォール", projectDesc: "danmu_api ベース、多プラットフォームの弾幕取得に対応", projectName2: "私のホームページ · オープンソース", projectDesc2: "このサイトのソースコードを GitHub で公開中、Star よろしくお願いします", projectName3: "Spectroid 日本語化 · リキッドガラスUI", projectDesc3: "オーディオスペクトラムアナライザー日本語化パッチ、純Python依存なし", projectName4: "光鴨マグネット · ユーザースクリプト", projectDesc4: "光鴨クラウドのマグネットオフラインダウンロード、ワンクリックで保存", projectName5: "123クラウド磁力転送 · ユーザースクリプト", projectDesc5: "任意のサイトのマグネットリンクをワンクリックで 123 クラウドへ転送", projectName6: "DSH 会話ゴミ箱 · プラグイン", projectDesc6: "削除した会話は 7 日間ゴミ箱に保管、いつでも復元可能", projectName7: "柔光デシベル · Android デシベルメーター", projectDesc7: "白黒リキッドガラス調の Android デシベルメーター。リアルタイム測定、スペクトル・ウォーターフォール表示（未校正の推定値）", projectName8: "その他のプロジェクト · GitHub", projectDesc8: "GitHub でオープンソース作品をすべて見る" },
+                en: { name: "Example User", contact: "Contact", email: "example@example.com", footer: "When memories lose emotion, they become memory", morning: "Good morning", noon: "Good afternoon", evening: "Good evening", from: "Hello, friend from {country}", unknown: "Hello, stranger", visitorFallback: "Hello, friend", weatherPrefix: "Current weather", weatherError: "Failed to load weather", weatherFallback: "Weather unavailable", apiKeyError: "API key configuration error", linkCopied: "Link copied!", hobbyTitle: "Hobby", hobbyMusic: "Listening to Music", loading: "Loading...", musicLoadError: "Music load failed", projectTitle: "My Projects", projectName: "Danmu · Online Danmaku Wall", projectDesc: "Built on danmu_api, fetch danmaku from multiple platforms", projectName2: "My Homepage · Open Source", projectDesc2: "Source code of this site is open-sourced on GitHub, give it a Star", projectName3: "Spectroid L10n · Liquid Glass UI", projectDesc3: "Audio spectrum analyzer localization patch, pure Python, zero dependencies", projectName4: "Guangya Magnet · Userscript", projectDesc4: "Magnet offline download for Guangya Cloud Drive, one-click push", projectName5: "123Pan Magnet Transfer · Userscript", projectDesc5: "Save magnet links from any site to 123Pan in one click", projectName6: "DSH Conversation Recycle Bin · Plugin", projectDesc6: "Deleted conversations go to a 7-day recycle bin, restorable anytime", projectName7: "LumiDecibel · Android Decibel Meter", projectDesc7: "Monochrome liquid-glass Android decibel meter with live spectrum & waterfall charts (uncalibrated estimates)", projectName8: "More Projects · GitHub", projectDesc8: "Browse all open-source works on GitHub" }
             };
             this.currentLang = "zh";
             this.visitorCountry = null;
@@ -1391,12 +1355,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         saveState() {
             try {
-                const audio = document.getElementById('bg-music');
-                // 只记「听到第几首」和音量；不记播放进度，
-                // 避免下次打开从半首歌开始、或跳转时机不对导致的卡住。
+                // 只记「听到第几首」；不记播放进度。音量大小调节已移除，播放器使用默认满音量。
                 localStorage.setItem(this.STORAGE_KEY, JSON.stringify({
-                    index: this.currentTrackIndex,
-                    volume: audio.volume
+                    index: this.currentTrackIndex
                 }));
             } catch (e) {
                 console.warn('localStorage save failed:', e);
@@ -1413,10 +1374,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const currentTimeEl = document.querySelector('.current-time');
             const totalTimeEl = document.querySelector('.total-time');
 
-            const volumeBtn = document.querySelector('.volume-icon-btn');
-            const volumeControl = document.querySelector('.volume-control-horizontal');
-            const volumeSlider = document.querySelector('.volume-slider-horizontal');
-            const volumePercent = document.querySelector('.volume-percent');
+            const muteBtn = document.querySelector('.mute-btn');
 
             const musicIconAnim = document.querySelector('.music-icon-anim');
             const playlistBtn = document.getElementById('playlist-btn');
@@ -1519,8 +1477,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             });
 
-            if (volumeBtn) {
-                volumeBtn.addEventListener('click', () => {
+            if (muteBtn) {
+                muteBtn.addEventListener('click', () => {
                     audio.muted = !audio.muted;
                 });
             }
@@ -1628,26 +1586,19 @@ document.addEventListener("DOMContentLoaded", () => {
                 this.saveState();
             });
 
-            if (volumeSlider) {
-                volumeSlider.addEventListener('input', (e) => {
-                    audio.volume = e.target.value;
-                    audio.muted = false;
-                    if (volumePercent) volumePercent.textContent = Math.round(e.target.value * 100) + '%';
-                    this.saveState();
-                });
-            }
+            // 静音键只有两种状态：正常音量（喇叭）/ 已静音（喇叭打叉）
+            const syncMuteUi = () => {
+                if (!muteBtn) return;
+                const icon = muteBtn.querySelector('i');
+                const muted = audio.muted;
+                if (icon) icon.className = `fas ${muted ? 'fa-volume-xmark' : 'fa-volume-high'}`;
+                muteBtn.setAttribute('aria-pressed', String(muted));
+                muteBtn.setAttribute('aria-label', muted ? '取消静音' : '静音');
+                muteBtn.title = muted ? '取消静音' : '静音';
+            };
 
-            audio.addEventListener('volumechange', () => {
-                if (!volumeBtn) return;
-                const icon = volumeBtn.querySelector('i');
-                if (!icon) return;
-                const vol = audio.muted ? 0 : audio.volume;
-                if (vol === 0) icon.className = 'fas fa-volume-xmark';
-                else if (vol < 0.5) icon.className = 'fas fa-volume-low';
-                else icon.className = 'fas fa-volume-high';
-                if (volumeSlider) volumeSlider.value = vol;
-                if (volumePercent) volumePercent.textContent = Math.round(vol * 100) + '%';
-            });
+            audio.addEventListener('volumechange', syncMuteUi);
+            syncMuteUi();
 
             let saved = null;
             try {
@@ -1658,11 +1609,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             if (saved) {
-                if (saved.volume !== undefined) {
-                    audio.volume = saved.volume;
-                    if (volumeSlider) volumeSlider.value = saved.volume;
-                    if (volumePercent) volumePercent.textContent = Math.round(saved.volume * 100) + '%';
-                }
+                // 旧版存档可能带 volume 字段，现在忽略：不再恢复/暴露音量大小，固定默认满音量
                 this.loadTrack(saved.index || 0);
             } else {
                 this.loadTrack(0);
