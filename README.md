@@ -7,7 +7,7 @@
   <img alt="无框架" src="https://img.shields.io/badge/HTML%20%2B%20CSS%20%2B%20JS-无框架、无构建-111111?style=flat-square">
   <img alt="主题" src="https://img.shields.io/badge/主题-纯暗%20%2F%20纯白-262626?style=flat-square">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-3da639?style=flat-square"></a>
-  <a href="https://github.com/xsfnb/myhome/releases"><img alt="Release" src="https://img.shields.io/github/v/release/xsfnb/myhome?style=flat-square&color=0071e3"></a>
+  <a href="https://github.com/xsfnb/myhome/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/xsfnb/myhome?style=flat-square&color=0071e3&cacheBust=20261216"></a>
 </p>
 
 ![主页截图](screenshots/screenshot-1.webp)
