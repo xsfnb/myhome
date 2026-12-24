@@ -12,10 +12,12 @@
 document.addEventListener("DOMContentLoaded", () => {
     const App = {
         playlist: [
-            { src: '梁博 - 出现又离开 (Live).mp3', title: '出现又离开 (Live) - 梁博' },
-            { src: '莫文蔚 - 盛夏的果实.flac', title: '盛夏的果实 - 莫文蔚' },
-            { src: '于果 - 侧脸.flac', title: '侧脸 - 于果' },
-            { src: '赵雷 - 画.flac', title: '画 - 赵雷' }
+            // 演示曲目：音频文件因体积与版权不入库，把同名文件放到站点根目录即可播放；也可以换成自己的歌单。
+            // 可选字段：duration 让时间轴在未加载音频前先显示总时长；meta 可指向预生成的歌词/封面 JSON，省略则读音频内嵌标签。
+            { src: '林志炫 - 单身情歌.mp3', title: '单身情歌 - 林志炫', duration: 275.252 },
+            { src: '伍佰   China Blue - 突然的自我.mp3', title: '突然的自我 - 伍佰 & China Blue', duration: 215.249 },
+            { src: '周传雄 - 黄昏.mp3', title: '黄昏 - 周传雄', duration: 344.242 },
+            { src: '张学友 - 一千个伤心的理由.mp3', title: '一千个伤心的理由 - 张学友', duration: 275.879 }
         ],
         currentTrackIndex: 0,
         lastScrollY: window.scrollY,
@@ -30,6 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
             this.initProjectMarquee();
             this.initLanguage();
             this.initSharing();
+            this.initUpdatesLog();
             this.initScrollIndicator();
             this.initCustomMusicPlayer();
             this.initRipples();
@@ -46,8 +49,9 @@ document.addEventListener("DOMContentLoaded", () => {
             const bar = document.getElementById('topBar');
             if (!nav) return;
             const links = nav.querySelectorAll('[data-nav]');
-            // 按 DOM 文档顺序（profile→contact→music→project），scroll-spy 才能正确取当前板块
-            const sections = ['profile', 'contact', 'music', 'project']
+            // 按 DOM 文档顺序（profile→social→music→project→contact），scroll-spy 才能正确取当前板块；
+            // 邮箱卡片已移到页脚，所以 contact 现在是整页最后一节。
+            const sections = ['profile', 'social', 'music', 'project', 'contact']
                 .map(id => document.getElementById(id))
                 .filter(Boolean);
             let lastY = window.scrollY;
@@ -439,7 +443,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         initRipples() {
             // iOS 风格点击涟漪反馈
-            const targets = document.querySelectorAll('.control-btn, .play-pause-btn, .prev-btn, .next-btn, .playlist-btn, .project-link, .email');
+            const targets = document.querySelectorAll('.control-btn, .play-pause-btn, .prev-btn, .next-btn, .playlist-btn, .project-link, .social-link, .email');
             targets.forEach(el => {
                 el.addEventListener('pointerdown', (e) => {
                     const rect = el.getBoundingClientRect();
@@ -616,6 +620,71 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         },
 
+        // 更新日志：内容单独放在 updates.json，发版时只改数据文件，不必动页面与脚本。
+        initUpdatesLog() {
+            const dialog = document.getElementById('updatesDialog');
+            const trigger = document.getElementById('updatesBtn');
+            const closeBtn = document.getElementById('updatesClose');
+            const body = document.getElementById('updatesBody');
+            if (!dialog || !trigger || !body) return;
+            let loading = false;
+
+            const render = async () => {
+                body.innerHTML = '<p class="updates-loading">正在读取更新日志…</p>';
+                try {
+                    const res = await this.fetchWithTimeout(`updates.json?t=${Date.now()}`, 7000);
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+                    const entries = Array.isArray(data.entries) ? data.entries : [];
+                    if (!entries.length) throw new Error('empty changelog');
+                    body.innerHTML = entries.map(entry => {
+                        const date = this.escapeHtml(String(entry.date || ''));
+                        const prettyDate = date.replace(/-/g, '.');
+                        const version = entry.version
+                            ? `<span class="update-version">${this.escapeHtml(String(entry.version))}</span>` : '';
+                        const items = (Array.isArray(entry.items) ? entry.items : [])
+                            .map(item => `<li>${this.escapeHtml(String(item))}</li>`).join('');
+                        return `<article class="update-entry">` +
+                            `<div class="update-meta"><time datetime="${date}">${prettyDate}</time>${version}</div>` +
+                            `<h3 class="update-title">${this.escapeHtml(String(entry.title || ''))}</h3>` +
+                            `<ul class="update-items">${items}</ul></article>`;
+                    }).join('');
+                } catch (err) {
+                    console.warn('[更新日志] 加载失败:', err);
+                    body.innerHTML = '<p class="updates-loading">更新日志暂时无法读取，请稍后再试。</p>';
+                }
+            };
+
+            const handleClosed = () => {
+                document.documentElement.classList.remove('dialog-open');
+                try { trigger.focus({ preventScroll: true }); } catch (e) { trigger.focus(); }
+            };
+            trigger.addEventListener('click', () => {
+                if (typeof dialog.showModal === 'function') {
+                    if (!dialog.open) dialog.showModal();
+                } else {
+                    dialog.setAttribute('open', '');
+                }
+                // 原生 dialog 在 top layer，自定义光标的小圆点仍在普通层会被遮住；
+                // 打开期间切回系统原生鼠标指针并隐藏自定义光标层，按钮才方便点。
+                document.documentElement.classList.add('dialog-open');
+                if (!loading) {
+                    loading = true;
+                    render().finally(() => { loading = false; });
+                }
+            });
+            if (closeBtn) closeBtn.addEventListener('click', () => {
+                if (typeof dialog.close === 'function') dialog.close();
+                else { dialog.removeAttribute('open'); handleClosed(); }
+            });
+            dialog.addEventListener('click', (e) => {
+                if (e.target !== dialog) return;
+                if (typeof dialog.close === 'function') dialog.close();
+                else { dialog.removeAttribute('open'); handleClosed(); }
+            });
+            dialog.addEventListener('close', handleClosed);
+        },
+
         initTheme() {
             this.themeToggle = document.getElementById('theme-toggle');
             this.themeToggle.addEventListener('click', () => {
@@ -660,10 +729,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         initLanguage() {
             this.translations = {
-                zh: { name: "示例用户", contact: "联系方式", email: "example@example.com", footer: "当回忆失去了情感，便成了记忆", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 来自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "当前天气", weatherError: "天气加载失败", weatherFallback: "天气暂时没取到", apiKeyError: "API密钥配置错误", linkCopied: "链接已复制！", hobbyTitle: "爱好", hobbyMusic: "听音乐", loading: "加载中...", musicLoadError: "音乐加载失败", projectTitle: "我的项目", projectName: "弹幕 · 在线弹幕墙", projectDesc: "基于 danmu_api，支持多平台弹幕获取与播放", projectName2: "我的主页 · 开源", projectDesc2: "本站源码已开源至 GitHub，欢迎 Star", projectName3: "Spectroid 汉化 · 液态玻璃 UI", projectDesc3: "音频频谱分析仪汉化补丁，纯 Python 零依赖", projectName4: "光鸭磁力 · 油猴脚本", projectDesc4: "光鸭云盘磁力离线下载，网页端一键推送到云盘", projectName5: "123云盘磁力转存 · 油猴脚本", projectDesc5: "任意站点磁力链接一键转存至 123 云盘", projectName6: "DSH 对话回收站 · 插件", projectDesc6: "删除的对话先进 7 天回收站，随时可恢复", projectName7: "柔光分贝 · 安卓分贝仪", projectDesc7: "纯黑白液态玻璃风格的安卓分贝仪，实时测量、频谱与瀑布图（未校准估算）", projectName8: "更多项目 · GitHub", projectDesc8: "在 GitHub 查看全部开源作品" },
-                'zh-TW': { name: "示例用户", contact: "聯絡方式", email: "example@example.com", footer: "當回憶失去了情感，便成了記憶", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 來自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "當前天氣", weatherError: "天氣載入失敗", weatherFallback: "天氣暫時沒取到", apiKeyError: "API金鑰配置錯誤", linkCopied: "連結已複製！", hobbyTitle: "愛好", hobbyMusic: "聽音樂", loading: "載入中...", musicLoadError: "音樂載入失敗", projectTitle: "我的專案", projectName: "彈幕 · 線上彈幕牆", projectDesc: "基於 danmu_api，支援多平台彈幕獲取與播放", projectName2: "我的主頁 · 開源", projectDesc2: "本站原始碼已開源至 GitHub，歡迎 Star", projectName3: "Spectroid 漢化 · 液態玻璃 UI", projectDesc3: "音頻頻譜分析儀漢化補丁，純 Python 零依賴", projectName4: "光鴨磁力 · 油猴腳本", projectDesc4: "光鴨雲盤磁力離線下載，網頁一鍵推送到雲盤", projectName5: "123雲盤磁力轉存 · 油猴腳本", projectDesc5: "任意站點磁力連結一鍵轉存至 123 雲盤", projectName6: "DSH 對話回收站 · 擴充套件", projectDesc6: "刪除的對話先進 7 天回收站，隨時可恢復", projectName7: "柔光分貝 · 安卓分貝儀", projectDesc7: "純黑白液態玻璃風格的安卓分貝儀，即時測量、頻譜與瀑布圖（未校準估算）", projectName8: "更多專案 · GitHub", projectDesc8: "在 GitHub 查看全部開源作品" },
-                ja: { name: "示例用户", contact: "連絡先", email: "example@example.com", footer: "思い出が感情を失うと、記憶になる", morning: "おはよう", noon: "こんにちは", evening: "こんばんは", from: "{country} からの訪問者様、こんにちは", unknown: "こんにちは、見知らぬ方", visitorFallback: "こんにちは、ようこそ", weatherPrefix: "現在の天気", weatherError: "天気の読み込みに失敗しました", weatherFallback: "天気は取得できませんでした", apiKeyError: "APIキーの設定エラー", linkCopied: "リンクがコピーされました！", hobbyTitle: "趣味", hobbyMusic: "音楽鑑賞", loading: "読み込み中...", musicLoadError: "音楽の読み込みに失敗しました", projectTitle: "私のプロジェクト", projectName: "弾幕 · オンライン弾幕ウォール", projectDesc: "danmu_api ベース、多プラットフォームの弾幕取得に対応", projectName2: "私のホームページ · オープンソース", projectDesc2: "このサイトのソースコードを GitHub で公開中、Star よろしくお願いします", projectName3: "Spectroid 日本語化 · リキッドガラスUI", projectDesc3: "オーディオスペクトラムアナライザー日本語化パッチ、純Python依存なし", projectName4: "光鴨マグネット · ユーザースクリプト", projectDesc4: "光鴨クラウドのマグネットオフラインダウンロード、ワンクリックで保存", projectName5: "123クラウド磁力転送 · ユーザースクリプト", projectDesc5: "任意のサイトのマグネットリンクをワンクリックで 123 クラウドへ転送", projectName6: "DSH 会話ゴミ箱 · プラグイン", projectDesc6: "削除した会話は 7 日間ゴミ箱に保管、いつでも復元可能", projectName7: "柔光デシベル · Android デシベルメーター", projectDesc7: "白黒リキッドガラス調の Android デシベルメーター。リアルタイム測定、スペクトル・ウォーターフォール表示（未校正の推定値）", projectName8: "その他のプロジェクト · GitHub", projectDesc8: "GitHub でオープンソース作品をすべて見る" },
-                en: { name: "Example User", contact: "Contact", email: "example@example.com", footer: "When memories lose emotion, they become memory", morning: "Good morning", noon: "Good afternoon", evening: "Good evening", from: "Hello, friend from {country}", unknown: "Hello, stranger", visitorFallback: "Hello, friend", weatherPrefix: "Current weather", weatherError: "Failed to load weather", weatherFallback: "Weather unavailable", apiKeyError: "API key configuration error", linkCopied: "Link copied!", hobbyTitle: "Hobby", hobbyMusic: "Listening to Music", loading: "Loading...", musicLoadError: "Music load failed", projectTitle: "My Projects", projectName: "Danmu · Online Danmaku Wall", projectDesc: "Built on danmu_api, fetch danmaku from multiple platforms", projectName2: "My Homepage · Open Source", projectDesc2: "Source code of this site is open-sourced on GitHub, give it a Star", projectName3: "Spectroid L10n · Liquid Glass UI", projectDesc3: "Audio spectrum analyzer localization patch, pure Python, zero dependencies", projectName4: "Guangya Magnet · Userscript", projectDesc4: "Magnet offline download for Guangya Cloud Drive, one-click push", projectName5: "123Pan Magnet Transfer · Userscript", projectDesc5: "Save magnet links from any site to 123Pan in one click", projectName6: "DSH Conversation Recycle Bin · Plugin", projectDesc6: "Deleted conversations go to a 7-day recycle bin, restorable anytime", projectName7: "LumiDecibel · Android Decibel Meter", projectDesc7: "Monochrome liquid-glass Android decibel meter with live spectrum & waterfall charts (uncalibrated estimates)", projectName8: "More Projects · GitHub", projectDesc8: "Browse all open-source works on GitHub" }
+                zh: { name: "示例用户", contact: "联系方式", email: "example@example.com", socialTitle: "社交联系方式", updates: "更新日志", updatesTitle: "最近更新", footer: "当回忆失去了情感，便成了记忆", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 来自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "当前天气", weatherError: "天气加载失败", weatherFallback: "天气暂时没取到", apiKeyError: "API密钥配置错误", linkCopied: "链接已复制！", hobbyTitle: "爱好", hobbyMusic: "听音乐", loading: "加载中...", musicLoadError: "音乐加载失败", projectTitle: "我的项目",  },
+                'zh-TW': { name: "示例用户", contact: "聯絡方式", email: "example@example.com", socialTitle: "社交聯絡方式", updates: "更新日誌", updatesTitle: "最近更新", footer: "當回憶失去了情感，便成了記憶", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 來自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "當前天氣", weatherError: "天氣載入失敗", weatherFallback: "天氣暫時沒取到", apiKeyError: "API金鑰配置錯誤", linkCopied: "連結已複製！", hobbyTitle: "愛好", hobbyMusic: "聽音樂", loading: "載入中...", musicLoadError: "音樂載入失敗", projectTitle: "我的專案",  },
+                ja: { name: "示例用户", contact: "連絡先", email: "example@example.com", socialTitle: "ソーシャル連絡先", updates: "更新履歴", updatesTitle: "最近の更新", footer: "思い出が感情を失うと、記憶になる", morning: "おはよう", noon: "こんにちは", evening: "こんばんは", from: "{country} からの訪問者様、こんにちは", unknown: "こんにちは、見知らぬ方", visitorFallback: "こんにちは、ようこそ", weatherPrefix: "現在の天気", weatherError: "天気の読み込みに失敗しました", weatherFallback: "天気を取得できません", apiKeyError: "APIキーの設定エラー", linkCopied: "リンクがコピーされました！", hobbyTitle: "趣味", hobbyMusic: "音楽鑑賞", loading: "読み込み中...", musicLoadError: "音楽の読み込みに失敗しました", projectTitle: "私のプロジェクト",  },
+                en: { name: "Example User", contact: "Contact", email: "example@example.com", socialTitle: "Social Links", updates: "Changelog", updatesTitle: "Latest updates", footer: "When memories lose emotion, they become memory", morning: "Good morning", noon: "Good afternoon", evening: "Good evening", from: "Hello, friend from {country}", unknown: "Hello, stranger", visitorFallback: "Hello, friend", weatherPrefix: "Current weather", weatherError: "Failed to load weather", weatherFallback: "Weather unavailable", apiKeyError: "API key configuration error", linkCopied: "Link copied!", hobbyTitle: "Hobby", hobbyMusic: "Listening to Music", loading: "Loading...", musicLoadError: "Music load failed", projectTitle: "My Projects",  }
             };
             this.currentLang = "zh";
             this.visitorCountry = null;
@@ -739,25 +808,96 @@ document.addEventListener("DOMContentLoaded", () => {
         },
 
         applyLanguage(lang) {
-            if (!this.translations[lang]) return;
+            const dict = this.translations[lang];
+            if (!dict) return;
+            const first = !this._langReady;
+            const previous = this.currentLang;
+            const changed = lang !== previous;
+            this._langReady = true;
             this.currentLang = lang;
             localStorage.setItem("selectedLang", lang);
             document.documentElement.lang = lang;
-            document.querySelectorAll("[data-key]").forEach(el => {
-                const key = el.getAttribute("data-key");
-                if (this.translations[lang][key] !== undefined) {
-                    el.classList.add("fade-out");
-                    setTimeout(() => {
-                        el.textContent = this.translations[lang][key];
-                        el.classList.remove("fade-out");
-                        if (el.classList.contains('name')) el.setAttribute('data-text', el.textContent);
-                    }, 300);
-                }
+            // 选中语言后菜单已收起，aria-expanded 要同步复位，读屏才不会仍以为菜单展开。
+            if (this.langBtn) this.langBtn.setAttribute("aria-expanded", "false");
+            if (this.langMenu) this.langMenu.style.display = "none";
+
+            // 语言菜单里标出当前项，键盘/读屏也能读到 aria-current。
+            document.querySelectorAll("#langMenu button").forEach(btn => {
+                const active = btn.dataset.lang === lang;
+                btn.classList.toggle("is-current", active);
+                btn.setAttribute("aria-current", active ? "true" : "false");
             });
+
+            const els = [...document.querySelectorAll("[data-key]")];
+            const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (this._langTimers) this._langTimers.forEach(clearTimeout);
+            this._langTimers = [];
+            const resetEls = () => els.forEach(el => {
+                el.classList.remove("lang-exit", "lang-enter");
+                el.style.removeProperty("--lang-i");
+            });
+
+            // 首次进入、重复选择当前语言、或系统开启“减少动态效果”时立即切换。
+            if (first || !changed || reduce) {
+                els.forEach(el => {
+                    const key = el.getAttribute("data-key");
+                    if (dict[key] !== undefined) this.setTranslatedText(el, dict[key]);
+                });
+                resetEls();
+                if (this.weatherData || this.visitorCountry) {
+                    this.updateWeatherInfo();
+                    this.updateIpGreeting();
+                }
+                return;
+            }
+
+            // 四语切换动效：按菜单从上到下的顺序决定“翻页”方向。
+            // 旧文字先沿反方向淡出、轻微模糊；随后新文字从另一侧错峰滑入。
+            const order = ["zh", "zh-TW", "ja", "en"];
+            const fromIdx = order.indexOf(previous);
+            const toIdx = order.indexOf(lang);
+            const dir = toIdx >= fromIdx ? 1 : -1;
+            document.documentElement.style.setProperty("--lang-dir", String(dir));
+
+            resetEls();
+            void document.documentElement.offsetWidth; // 先落回静止态，再触发退出过渡
+            let visibleIndex = 0;
+            els.forEach(el => {
+                const r = el.getBoundingClientRect();
+                const onScreen = r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+                if (onScreen) el.style.setProperty("--lang-i", String(Math.min(visibleIndex++, 10)));
+                el.classList.add("lang-exit");
+            });
+
+            // 顶栏语言图标顺手转一圈，给这次切换一个明确但克制的反馈。
+            if (this.langBtn) {
+                this.langBtn.classList.remove("is-switching");
+                void this.langBtn.offsetWidth;
+                this.langBtn.classList.add("is-switching");
+                this._langTimers.push(setTimeout(() => this.langBtn.classList.remove("is-switching"), 620));
+            }
+
+            this._langTimers.push(setTimeout(() => {
+                els.forEach(el => {
+                    const key = el.getAttribute("data-key");
+                    if (dict[key] !== undefined) this.setTranslatedText(el, dict[key]);
+                });
+                // 退出过渡已结束：撤掉离场态，让新文字从另一侧错峰入场。
+                els.forEach(el => el.classList.remove("lang-exit"));
+                void document.documentElement.offsetWidth;
+                els.forEach(el => el.classList.add("lang-enter"));
+                this._langTimers.push(setTimeout(resetEls, 860));
+            }, 200));
+
             if (this.weatherData || this.visitorCountry) {
                 this.updateWeatherInfo();
                 this.updateIpGreeting();
             }
+        },
+
+        setTranslatedText(el, value) {
+            el.textContent = value;
+            if (el.classList.contains("name")) el.setAttribute("data-text", value);
         },
 
         fetchWithTimeout(url, ms = 8000) {
@@ -1007,7 +1147,10 @@ document.addEventListener("DOMContentLoaded", () => {
         // 查找 ID3v2 字符串字段的分隔符位置（UTF-16 需对齐双字节）
         findId3Sep(u8, start, end, enc) {
             const sepLen = this.id3SepLen(enc);
-            for (let i = start; i + sepLen <= end; i++) {
+            // UTF-16 必须按 code unit 对齐查找：ASCII 字符高字节本身是 0，
+            // 逐字节扫描会把「T\0」里的 0 误当成结束符，导致 TXXX:USLT 只读到半截。
+            const step = sepLen === 2 ? 2 : 1;
+            for (let i = start; i + sepLen <= end; i += step) {
                 let ok = true;
                 for (let j = 0; j < sepLen; j++) if (u8[i + j] !== 0) { ok = false; break; }
                 if (ok) return i;
@@ -1071,7 +1214,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     times.push(min * 60 + sec + frac / 1000);
                 }
                 if (times.length) {
-                    const content = raw.replace(re, '').trim();
+                    // 有的 ID3 UTF-16 标签结尾带 NUL 终止符，必须先清掉，
+                    // 否则会多出一句只有不可见字符的“歌词”。
+                    const content = raw.replace(re, '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
                     if (content) times.forEach(t => lines.push({ time: t, text: content }));
                 }
             }
@@ -1086,6 +1231,9 @@ document.addEventListener("DOMContentLoaded", () => {
             // 通用兜底：短前缀 + 冒号（音乐总监：…、贝斯：…、爱尔兰风笛：… 这类制作名单），
             // 中文歌词里几乎不会出现「：」，加上前缀限长可避免误伤。
             if (/^[^\s：:，。！？,.!?]{1,6}\s*[:：]\s*\S/.test(t)) return true;
+            // 英文制作名单：乐手 / 编程 / 和声 / 出版等角色后带冒号。
+            // 只在冒号前是明确的制作角色时才过滤，避免误伤正文里带冒号的英文歌词。
+            if (/^(?:programming|programmer|producer|produced|arranger|arranged|composer|lyricist|lyrics?|words?|music|vocals?|lead vocals?|background vocals?|backing vocals?|guitars?|acoustic guitar|electric guitar|bass|drums?|keyboards?|piano|strings|publisher|publishing|label|copyright|recorded|recording|engineer|engineered|mixed|mixing|mastered|mastering|a&r|management|special thanks|thanks to|op|sp)\b[^:：]{0,60}[:：]\s*\S/i.test(t)) return true;
             // 歌手-歌名 形式的标题行（无冒号、较短、含连字符）
             if (t.length < 40 && /^[\u4e00-\u9fa5A-Za-z0-9]+(\s*[-–—]\s*)[\u4e00-\u9fa5A-Za-z0-9\s()（）、·]+$/.test(t)) return true;
             return false;
@@ -1095,52 +1243,80 @@ document.addEventListener("DOMContentLoaded", () => {
             return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         },
 
-        // 加载封面 + 歌词（内存缓存，切歌不重复下载）
+        // 单句歌词占位：前奏、歌词加载中、无歌词 / 读取失败时都复用同一个位置，避免布局抖动。
+        setNowLyricPlaceholder(text) {
+            const box = document.getElementById('now-lyric');
+            const line = document.getElementById('now-lyric-line');
+            const base = document.getElementById('now-lyric-text');
+            const hit = document.getElementById('now-lyric-hit');
+            if (!box || !base) return;
+            box.classList.add('is-placeholder');
+            if (line) line.classList.remove('is-entering');
+            base.textContent = text;
+            if (hit) {
+                hit.textContent = '';
+                hit.style.clipPath = 'inset(0 100% 0 0)';
+            }
+            this._activeHit = null;
+            this._lastClip = null;
+        },
+
+        // 加载封面 + 歌词（内存缓存 + HTTP 不可变缓存，切歌 / 重访不重复下载）
         loadTrackMeta(index) {
             const track = this.playlist[index];
             const coverEl = document.getElementById('track-cover');
-            const lyricsScroll = document.getElementById('lyrics-scroll');
-            const lyricsPlaceholder = document.getElementById('lyrics-placeholder');
-            if (!coverEl || !lyricsScroll) return;
+            const box = document.getElementById('now-lyric');
+            if (!coverEl || !box) return;
 
             coverEl.removeAttribute('src');
             coverEl.style.display = '';
             this._coverToken = (this._coverToken || 0) + 1; // 使旧封面的异步加载失效
-            lyricsScroll.innerHTML = '';
-            if (lyricsPlaceholder) {
-                lyricsPlaceholder.textContent = '歌词加载中...';
-                lyricsPlaceholder.style.display = 'flex';
-            }
             this.currentLyrics = [];
-            this._lyricIdx = -1;
+            this._lyricIdx = null;
+            this._activeHit = null;
+            this._lastClip = null;
+            this.setNowLyricPlaceholder('歌词加载中...');
 
             if (this.metaCache && this.metaCache[index]) {
                 this.renderTrackMeta(index, this.metaCache[index]);
                 return;
             }
-            this.fetchFlacMeta(track.src).then(meta => {
+            // 优先读预生成的小体积 JSON（歌词 + 256px 封面路径），首屏不再为读标签下载音频字节；
+            // 没有 sidecar 或网络异常时，自动回退到原先的手写 FLAC / ID3 内嵌标签解析。
+            const metaRequest = track.meta
+                ? this.fetchWithTimeout(track.meta, 6000).then(res => {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                }).catch(err => {
+                    console.warn('[歌词/封面] sidecar 读取失败，回退内嵌标签:', err);
+                    return this.fetchFlacMeta(track.src);
+                })
+                : this.fetchFlacMeta(track.src);
+            metaRequest.then(meta => {
                 this.metaCache = this.metaCache || {};
                 this.metaCache[index] = meta;
+                // 异步返回时用户可能已切到别的歌：只缓存，不拿旧结果覆盖当前界面。
+                if (index !== this.currentTrackIndex) return;
                 this.renderTrackMeta(index, meta);
             }).catch(err => {
                 console.warn('[封面/歌词] 加载失败:', err);
-                if (lyricsPlaceholder) {
-                    lyricsPlaceholder.textContent = location.protocol === 'file:'
-                        ? '封面/歌词加载失败：file:// 预览不支持，请用本地 http 服务打开'
-                        : '未读到封面/歌词：音频文件缺失，或文件里没有写入封面与歌词标签';
-                    lyricsPlaceholder.style.display = 'flex';
-                }
+                if (index !== this.currentTrackIndex) return;
+                this.setNowLyricPlaceholder(location.protocol === 'file:'
+                    ? '封面/歌词加载失败：file:// 预览不支持，请用本地 http 服务打开'
+                    : '未读到封面/歌词：音频文件缺失，或文件里没有写入封面与歌词标签');
             });
         },
 
         renderTrackMeta(index, meta) {
             const coverEl = document.getElementById('track-cover');
-            const lyricsScroll = document.getElementById('lyrics-scroll');
-            const lyricsPlaceholder = document.getElementById('lyrics-placeholder');
-            if (!coverEl || !lyricsScroll) return;
+            const box = document.getElementById('now-lyric');
+            if (!coverEl || !box) return;
 
-            if (meta && meta.picture) {
-                // 封面大图（如 4000x4000）用 canvas 缩放到 256px 再显示，省内存
+            if (meta && meta.cover) {
+                // 首选：预生成的 256px 封面（仅十几 KB），无需解包音频里的 1 MB+ 大图
+                coverEl.src = meta.cover;
+            } else if (meta && meta.picture) {
+                // 封面大图（如 1080×1080）用 canvas 缩放到 256px 再显示，省内存
                 const token = ++this._coverToken;
                 try {
                     const blob = new Blob([meta.picture.data], { type: meta.picture.mime || 'image/jpeg' });
@@ -1169,98 +1345,74 @@ document.addEventListener("DOMContentLoaded", () => {
                     img.src = url;
                 } catch (e) { /* ignore */ }
             }
-            // 歌词：只留正文。作词/作曲/编曲等元数据行不进滚动区，
-            // 否则歌词面板会变成一屏「制作名单」，既占高度又不像播放器。
+
+            // 歌词只留正文：作词 / 作曲 / 编曲等制作名单不算演唱句。
             const parsedLyrics = (meta && meta.lyrics) ? this.parseLrc(meta.lyrics) : [];
-            this.currentLyrics = parsedLyrics.filter((l) => !this.isMetaLyricLine(l.text));
+            this.currentLyrics = parsedLyrics.filter(l => !this.isMetaLyricLine(l.text));
+            this._lyricIdx = null;
+            this._activeHit = null;
+            this._lastClip = null;
             if (this.currentLyrics.length) {
-                // 每行两层文字：底层未唱（暗），上层已唱（亮），上层用 clip-path 按进度揭开。
-                // 两层文本完全一致，所以进度条式的推进看起来就是「字被逐个唱亮」。
-                lyricsScroll.innerHTML = this.currentLyrics.map((l, i) => {
-                    const safe = this.escapeHtml(l.text);
-                    return `<div class="lyrics-line" data-i="${i}" data-d="3">` +
-                        `<span class="lyric-base">${safe}</span>` +
-                        `<span class="lyric-hit" aria-hidden="true">${safe}</span>` +
-                        `</div>`;
-                }).join('');
-                if (lyricsPlaceholder) lyricsPlaceholder.style.display = 'none';
-                this.lyricLineEls = lyricsScroll.querySelectorAll('.lyrics-line');
-                this._lyricIdx = -1;
+                // 只有一个播放条歌词位：JS 每次只把当前句写进来，不再渲染整篇歌词 DOM。
+                box.classList.remove('is-placeholder');
                 const audio = document.getElementById('bg-music');
                 this.updateLyrics(audio ? audio.currentTime : 0);
             } else {
-                lyricsScroll.innerHTML = '';
-                if (lyricsPlaceholder) {
-                    lyricsPlaceholder.textContent = '暂无歌词';
-                    lyricsPlaceholder.style.display = 'flex';
-                }
+                this.setNowLyricPlaceholder('暂无歌词');
             }
         },
 
-        // 按播放时间高亮当前歌词行并居中滚动（KTV / QQ 音乐式）
+        // 按音频时钟找“当前唱到的这一句”，只更新这一句；前奏显示 ♪ 而不是提前剧透第一句。
         updateLyrics(time) {
             if (!this.currentLyrics || !this.currentLyrics.length) return;
-            let idx = 0;
+            let idx = -1;
             for (let i = 0; i < this.currentLyrics.length; i++) {
                 if (this.currentLyrics[i].time <= time) idx = i; else break;
             }
-            const scrollEl = document.getElementById('lyrics-scroll');
-            const lines = this.lyricLineEls;
-            if (!lines || !lines.length) return;
+            const box = document.getElementById('now-lyric');
+            const lineEl = document.getElementById('now-lyric-line');
+            const base = document.getElementById('now-lyric-text');
+            const hit = document.getElementById('now-lyric-hit');
+            if (!box || !lineEl || !base || !hit) return;
+
             if (idx !== this._lyricIdx) {
                 this._lyricIdx = idx;
-                // data-d = 与当前行的距离，CSS 用它做前后景层次（越远越淡）
-                lines.forEach((el, i) => {
-                    el.dataset.d = String(Math.min(3, Math.abs(i - idx)));
-                    el.classList.toggle('active', i === idx);
-                    if (i !== idx) {
-                        // 离开当前行：把上一行残留的行内裁切清掉，恢复成默认全隐藏
-                        const hit = el.querySelector('.lyric-hit');
-                        if (hit && hit.style.clipPath) hit.style.clipPath = '';
-                    }
-                });
-                this._activeHit = null;
-                this._activeHitLine = -1;
-                this._lastClip = -1;
-                const active = lines[idx];
-                if (active && scrollEl) {
-                    const target = active.offsetTop - scrollEl.clientHeight / 2 + active.offsetHeight / 2;
-                    const max = scrollEl.scrollHeight - scrollEl.clientHeight;
-                    const top = Math.max(0, Math.min(target, Math.max(max, 0)));
-                    if (typeof scrollEl.scrollTo === 'function') {
-                        scrollEl.scrollTo({ top, behavior: 'smooth' });
-                    } else {
-                        scrollEl.scrollTop = top;
-                    }
+                this._lastClip = null;
+                if (idx < 0) {
+                    box.classList.add('is-placeholder');
+                    lineEl.classList.remove('is-entering');
+                    base.textContent = '♪ 前奏';
+                    hit.textContent = '';
+                    hit.style.clipPath = 'inset(0 100% 0 0)';
+                    this._activeHit = null;
+                    return;
                 }
+                const cur = this.currentLyrics[idx];
+                box.classList.remove('is-placeholder');
+                base.textContent = cur.text;
+                hit.textContent = cur.text;
+                hit.style.clipPath = 'inset(0 100% 0 0)';
+                this._activeHit = hit;
+                // 换句动画：旧句已被替换，新句从下方轻微上浮。减少动态效果时由 CSS 关闭。
+                lineEl.classList.remove('is-entering');
+                void lineEl.offsetWidth;
+                lineEl.classList.add('is-entering');
             }
-            // 当前行的推进高亮
             this.updateLyricProgress(time, idx);
         },
 
-        // 当前行 KTV 式推进：直接写已唱层的 clip-path（不走 CSS 变量）。
-        // 自定义属性会被子元素继承，每帧写一次会让整条子树的样式都失效；
-        // 直接写 clip-path 只影响这一个元素，重绘面积就是那行字。
+        // 当前句 KTV 式扫光：直接写已唱层的 clip-path，每帧最多一处小面积重绘；
+        // 量化到 0.5% 后值没变的帧直接跳过 DOM 写，播放整首歌也不拖累主线程。
         updateLyricProgress(time, idx) {
-            const lines = this.lyricLineEls;
-            if (!lines || idx < 0) return;
+            if (idx < 0) return;
             const cur = this.currentLyrics && this.currentLyrics[idx];
-            if (!cur) return;
-            if (!this._activeHit || this._activeHitLine !== idx) {
-                const line = lines[idx];
-                this._activeHit = line ? line.querySelector('.lyric-hit') : null;
-                this._activeHitLine = idx;
-            }
             const hit = this._activeHit;
-            if (!hit) return;
+            if (!cur || !hit) return;
             const next = this.currentLyrics[idx + 1];
             const start = cur.time;
-            // 最后一行没有下一行可以参照，按 4 秒匀速唱完
-            const end = next ? next.time : start + 4;
+            const end = next ? next.time : start + 4; // 最后一句按 4 秒匀速唱完
             const dur = Math.max(0.35, end - start);
             const p = Math.max(0, Math.min(100, ((time - start) / dur) * 100));
-            // 量化到 0.5% 再写：一行字大约 3 秒，0.5% 对应 60fps 下约 1.5 帧一步，
-            // 肉眼看不出台阶，但值没变的那一帧浏览器可以直接跳过重绘。
             const q = Math.round(p * 2) / 2;
             if (q === this._lastClip) return;
             this._lastClip = q;
@@ -1270,10 +1422,10 @@ document.addEventListener("DOMContentLoaded", () => {
         // 标题与艺术家分开排：曲目名形如「歌名 - 歌手」，拆成两行才有层级
         setTrackTitle(text) {
             const title = document.querySelector('.music-title');
-            if (title) title.textContent = text;
+            const parts = String(text || '').split(' - ');
+            if (title) title.textContent = parts.length > 1 ? parts[0] : text;
             const artist = document.querySelector('.music-artist');
             if (!artist) return;
-            const parts = String(text || '').split(' - ');
             artist.textContent = parts.length > 1 ? parts.slice(1).join(' · ') : '';
         },
 
@@ -1285,7 +1437,7 @@ document.addEventListener("DOMContentLoaded", () => {
             el.textContent = `${pad(this.currentTrackIndex + 1)} / ${pad(this.playlist.length)}`;
         },
 
-        loadTrack(index) {
+        loadTrack(index, activateAudio = false) {
             const audio = document.getElementById('bg-music');
 
             if (index < 0 || index >= this.playlist.length) index = 0;
@@ -1293,10 +1445,40 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const track = this.playlist[index];
 
-            audio.src = track.src;
+            // 首屏只选歌、不挂载音频源：仅读 metadata/ 的轻量歌词与封面，连浏览器为探测时长
+            // 而发的试探性媒体请求都不会有。真正点下播放（activateAudio=true）时才设置 src 并 load()。
+            // 曲目时长直接从清单拿，所以未加载音频时时间轴也能立刻显示正确总时长。
+            if (activateAudio) {
+                audio.preload = 'auto';
+                audio.dataset.trackSrc = track.src;
+                audio.src = track.src;
+                audio.load();
+            } else {
+                audio.preload = 'none';
+                audio.removeAttribute('src');
+                delete audio.dataset.trackSrc;
+                audio.load();
+            }
             this.setTrackTitle(track.title);
             this.updateTrackIndex();
-            audio.preload = 'metadata';
+
+            const estimated = Number(track.duration) || 0;
+            const totalEl = document.querySelector('.total-time');
+            const nowEl = document.querySelector('.current-time');
+            const progressEl = document.querySelector('.progress-bar');
+            const sliderEl = document.querySelector('.progress-bar-container');
+            if (totalEl && estimated) {
+                const m = Math.floor(estimated / 60);
+                const s = Math.floor(estimated % 60);
+                totalEl.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+            }
+            if (nowEl) nowEl.textContent = '0:00';
+            if (progressEl) progressEl.style.width = '0%';
+            if (sliderEl) {
+                sliderEl.setAttribute('aria-valuemax', String(Math.round(estimated)));
+                sliderEl.setAttribute('aria-valuenow', '0');
+                sliderEl.setAttribute('aria-valuetext', `0:00 / ${totalEl ? totalEl.textContent : '0:00'}`);
+            }
 
             this.loadTrackMeta(index);
 
@@ -1315,13 +1497,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 // 别再每 3 秒轮着报错，直接给一句人话提示。
                 if (this._loadErrors >= this.playlist.length) {
                     this.setTrackTitle('未找到音频文件');
-                    const ph = document.getElementById('lyrics-placeholder');
-                    const box = document.getElementById('lyrics-scroll');
-                    if (box) box.innerHTML = '';
-                    if (ph) {
-                        ph.textContent = '演示站未附带音频：把 mp3 / flac 放进根目录即可播放';
-                        ph.style.display = 'flex';
-                    }
+                    this.setNowLyricPlaceholder('演示站未附带音频：把 mp3 / flac 放进根目录即可播放');
                     return;
                 }
 
@@ -1411,7 +1587,7 @@ document.addEventListener("DOMContentLoaded", () => {
             };
 
             const playTrack = (index) => {
-                this.loadTrack(index);
+                this.loadTrack(index, true);
                 const playPromise = audio.play();
                 if (playPromise !== undefined) {
                     playPromise.catch(e => {
@@ -1423,8 +1599,28 @@ document.addEventListener("DOMContentLoaded", () => {
             const playNext = () => playTrack((this.currentTrackIndex + 1) % this.playlist.length);
             const playPrev = () => playTrack((this.currentTrackIndex - 1 + this.playlist.length) % this.playlist.length);
 
+            const ensureAudioSource = () => {
+                const track = this.playlist[this.currentTrackIndex];
+                if (!track || audio.dataset.trackSrc === track.src) return;
+                audio.preload = 'auto';
+                audio.dataset.trackSrc = track.src;
+                audio.src = track.src;
+                audio.load();
+            };
+            const togglePlayback = () => {
+                if (!audio.paused) { audio.pause(); return; }
+                ensureAudioSource();
+                const playPromise = audio.play();
+                if (playPromise !== undefined) {
+                    playPromise.catch(e => {
+                        console.warn('Playback failed:', e);
+                        updatePlayState(false);
+                    });
+                }
+            };
+
             if ('mediaSession' in navigator) {
-                navigator.mediaSession.setActionHandler('play', () => audio.play());
+                navigator.mediaSession.setActionHandler('play', () => { ensureAudioSource(); audio.play().catch(() => {}); });
                 navigator.mediaSession.setActionHandler('pause', () => audio.pause());
                 navigator.mediaSession.setActionHandler('previoustrack', playPrev);
                 navigator.mediaSession.setActionHandler('nexttrack', playNext);
@@ -1454,8 +1650,7 @@ document.addEventListener("DOMContentLoaded", () => {
             this.updatePlaylistUI = renderPlaylist;
 
             playPauseBtn.addEventListener('click', () => {
-                if (audio.readyState === 0 && !audio.src) return;
-                audio.paused ? audio.play().catch(()=>{}) : audio.pause();
+                togglePlayback();
             });
             prevBtn.addEventListener('click', playPrev);
             nextBtn.addEventListener('click', playNext);
@@ -1471,7 +1666,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
                 const onProgress = progressBarContainer.contains(e.target);
                 switch(e.code) {
-                    case 'Space': e.preventDefault(); audio.paused ? audio.play().catch(()=>{}) : audio.pause(); break;
+                    case 'Space': e.preventDefault(); togglePlayback(); break;
                     case 'ArrowRight': e.preventDefault(); onProgress ? seekBy(5) : playNext(); break;
                     case 'ArrowLeft': e.preventDefault(); onProgress ? seekBy(-5) : playPrev(); break;
                 }
@@ -1504,22 +1699,6 @@ document.addEventListener("DOMContentLoaded", () => {
             audio.addEventListener('play', () => { updatePlayState(true); this.saveState(); });
             audio.addEventListener('pause', () => { updatePlayState(false); this.saveState(); });
             audio.addEventListener('ended', playNext);
-
-            // 点歌词跳转到那一句（QQ 音乐 / 主流播放器都有的习惯操作）。
-            // 事件挂在滚动容器上做委托，切歌重渲染歌词后依然有效。
-            const lyricsBox = document.getElementById('lyrics-scroll');
-            if (lyricsBox) {
-                lyricsBox.addEventListener('click', (e) => {
-                    const line = e.target.closest ? e.target.closest('.lyrics-line') : null;
-                    const list = this.currentLyrics;
-                    if (!line || !list) return;
-                    const item = list[Number(line.dataset.i)];
-                    if (!item || typeof item.time !== 'number') return;
-                    if (!audio.duration) return;
-                    audio.currentTime = Math.min(item.time, Math.max(0, audio.duration - 0.3));
-                    this.updateLyrics(audio.currentTime);
-                });
-            }
 
             // 歌词跟着音频时钟走 rAF，而不是依赖 timeupdate（后者约 4 次/秒，
             // 高亮最多会晚 250ms，听感就是「歌词比人声慢」）。

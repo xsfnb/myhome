@@ -24,3 +24,7 @@ dist/
 
 # 系统生成
 *.zip
+
+# 私有母带 / Cloudflare 本地构建缓存
+masters/
+.wrangler/

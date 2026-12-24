@@ -1,95 +1,104 @@
 # 雨天 · 动态交互式个人主页
 
-> 一个**纯前端、零依赖**的个人主页：Bento Grid 布局 + Canvas UI 风格纯暗 / 纯白双主题 + 两行反向横向项目墙，外加一个能直接读 FLAC / ID3 标签（内嵌封面 + LRC 歌词）的在线音乐播放器。
+> 一个**纯前端、零依赖**的个人主页模板：Bento Grid + Canvas UI 纯暗 / 纯白双主题 + 可自行填充的横向项目墙 + 社交联系方式板块 + 只显示当前句的紧凑播放条，外加一个能读 FLAC / ID3 标签（内嵌封面 + LRC 歌词）的在线音乐播放器。四语言切换自带错峰动效，更新日志由独立 JSON 驱动。
 
 <p>
   <a href="https://www.yutian.me"><img alt="在线预览" src="https://img.shields.io/badge/DEMO-yutian.me-0071e3?style=flat-square"></a>
   <img alt="无框架" src="https://img.shields.io/badge/HTML%20%2B%20CSS%20%2B%20JS-无框架、无构建-111111?style=flat-square">
   <img alt="主题" src="https://img.shields.io/badge/主题-纯暗%20%2F%20纯白-262626?style=flat-square">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-3da639?style=flat-square"></a>
-  <a href="https://github.com/xsfnb/myhome/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/xsfnb/myhome?style=flat-square&color=0071e3&cacheBust=20261216"></a>
+  <a href="https://github.com/xsfnb/myhome/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/xsfnb/myhome?style=flat-square&color=0071e3&cacheBust=20261224"></a>
 </p>
 
-![主页截图](screenshots/screenshot-1.webp)
+![示例用户主页截图](screenshots/screenshot-1.webp)
+
+> 仓库页面中的姓名、邮箱、社交账号全部是**脱敏占位值**：`示例用户` / `Example User`、`example@example.com`、`@example`。它们是给你替换的，不是真人资料。
 
 ## ✨ 为什么值得一看
 
-大多数「个人主页模板」是几段 CSS 动画拼起来的。这个项目里真正花时间的是**播放器**：它不引任何音频库，自己解析 FLAC 的元数据块和 MP3 的 ID3v2 标签，把内嵌的专辑封面和 LRC 歌词读出来——封面用 canvas 缩到 256px 再显示，歌词按时间轴滚动、逐字点亮。整套逻辑 1000 多行原生 JS，打开就是能用的静态页面。
+大多数「个人主页模板」是几段 CSS 动画拼起来的。这个项目真正花时间的是**播放器**：它不引任何音频库，自己解析 FLAC 的元数据块和 MP3 的 ID3v2 标签，把内嵌专辑封面和 LRC 歌词读出来——也可以读预生成的轻量歌词 / 封面 sidecar。播放时进度条下方只留当前演唱的那一句，已唱部分随音频时钟连续扫亮；整张播放条桌面端只有约 185px 高。
 
-外观也重新做了一版：去掉壁纸、毛玻璃和彩色光晕，改成参考 canvasui.dev 的中性灰阶材质与纯黑 / 纯白两套主题；项目区是两行反向、无缝循环的横向卡片墙。
+外观参考 canvasui.dev 的中性灰阶材质：纯黑 / 纯白双主题、炭灰 / 雾白实色面板、发丝描边与细阴影，不使用毛玻璃、壁纸或彩色光晕。交互上还有四语言切换动效、社交卡片、原生 `<dialog>` 更新日志与系统媒体控制。
 
 ## 🎯 功能
 
 **音乐播放器**
+- 🎼 **手写 FLAC / ID3v2 解析** — 读内嵌封面（`PICTURE` / `APIC`）与歌词（`LYRICS` / `USLT` / `TXXX`），零依赖；修复了 UTF-16 TXXX 分隔符错位与 NUL 终止符问题
+- 🪶 **可选 metadata sidecar** — 每首歌可预生成一个歌词 JSON + 256×256 JPEG，首屏只读十几 KB；没有 sidecar 时自动回退到读取音频内嵌标签
+- 💤 **真正的按需加载** — 首屏甚至不给 `audio` 设置 `src`，不请求任何音频字节；点播放时才挂载音频源。曲目时长由清单预填，时间轴无需预载即可显示
+- 🎤 **播放条单句歌词** — 不再堆叠整篇歌词，只显示当前唱到的一句；已唱部分用 `clip-path` 逐字扫亮，换句轻微上浮，前奏显示 `♪ 前奏`；自动过滤中英文制作名单
+- 📊 **实时频谱** — Web Audio `AnalyserNode` + canvas，播放时才跳动；暂停时是静态声纹，切换纯暗 / 纯白主题时重取对比色
+- 🎚️ **完整播放控制** — 播放 / 暂停、上下曲、拖动进度、静音键、播放列表；点歌即播并收起列表。没有页内音量滑杆，音量交给系统 / 设备
+- 🎧 **MediaSession** — 系统媒体控制可显示曲目并响应播放 / 暂停 / 上一首 / 下一首
+- 💾 **克制的记忆** — 只记上次听到第几首，不记播放进度与音量
 
-- 🎼 **手写 FLAC / ID3v2 解析** — 读内嵌封面（`PICTURE` / `APIC`）与歌词（`LYRICS` / `USLT` / `TXXX`），零依赖
-- 📝 **歌词面板** — 按时间滚动居中、当前行高亮、逐字「卡拉 OK」点亮；自动过滤作词/作曲/编曲等制作名单
-- 📊 **实时频谱** — Web Audio `AnalyserNode` + canvas，播放时才跳动；切换纯暗 / 纯白主题时自动换成新的对比色
-- 🎚️ **完整的播放与静音控制** — 播放/暂停、上下曲、拖动进度、静音键、播放列表；点歌即播并收起列表。页面不再提供音量大小滑杆，音量交给系统 / 设备控制
-- 🎧 **系统媒体控制** — MediaSession 元数据，锁屏 / 蓝牙耳机可显示曲名封面
-- 💾 **克制的记忆** — 只记「上次听到第几首」，**不记播放进度、也不再记音量**（避免恢复时跳时间、卡住）
-
-**界面**
-
-- ⬛ **Canvas UI 风格纯黑白主题** — 纯暗 `#000` / 纯白 `#fff` 底色，炭灰 / 雾白实色面板，发丝描边，18px 圆角，黑白反转主按钮；无壁纸、无毛玻璃、无渐变光晕
-- 🎞️ **横向项目墙** — 两行反向无缝跑马灯，7 个项目 + 1 张「更多项目 · GitHub」引导卡；悬停 / 聚焦 / 离屏时暂停，触屏改为手动横滑 + 吸附，四语言文案同步
-- 🌗 **纯暗 / 纯白双主题** — 首帧前应用避免 FOUC；跟随系统偏好并记住手动选择；手机端不再强制暗色，主题开关全端可用
-- 🌍 **四语言** — 简体中文 / 繁體中文 / 日本語 / English，切换后记住
-- 🕒 **本地化信息条** — 时间问候 + 免密钥天气（ipwho.is + Open-Meteo）
-- 📱 **响应式** — 桌面四列、平板两列、手机单列；手机上导航收进全屏菜单，静音键仍然可见
-- ♿ **尊重减弱动态效果** — 开启 `prefers-reduced-motion` 时停止项目墙滚动与多余动效，可手动横滑
-- ⌨️ **键盘友好** — `空格` 播放/暂停、`←/→` 切歌、`Esc` 关闭浮层；静音键带 `aria-pressed` 与状态标签
+**界面与交互**
+- ⬛ **Canvas UI 纯黑白主题** — 纯暗 `#000` / 纯白 `#fff` 底色、炭灰 / 雾白面板、18px 圆角、黑白反转主按钮；首帧前应用主题避免闪烁，切换用 View Transition 圆形揭示
+- 🎞️ **横向项目墙（模板默认留空）** — 公开模板不包含任何真实项目，只显示中性空位；按 README 的结构加入自己的卡片后即启用两行反向无缝跑马灯，悬停 / 聚焦 / 离屏暂停，触屏改为手动横滑吸附
+- 🔗 **社交联系方式** — 四个等宽平台入口（X / YouTube / Discord / GitHub），整卡可点、新窗口安全打开，支持悬停微抬升、聚焦描边与点击涟漪；窄屏自动 2×2
+- 🌍 **四语言** — 简中 / 繁中 / 日语 / English。切换时旧文案沿反方向淡出模糊，新文案按屏幕可见顺序错峰滑入，顶栏语言图标轻转一圈；快速连点不串字，尊重 `prefers-reduced-motion`
+- 📧 **页脚整合** — 联系方式位于页面最底部的页脚，与版权、更新日志同栏；桌面左右排开，手机居中堆叠
+- 📜 **更新日志** — 页脚触发原生 `<dialog>`，内容在独立 `updates.json`，发版只改数据；支持 Esc / 点遮罩关闭与焦点归还。弹窗打开时切回系统鼠标指针，避免自定义光标层被 top layer 遮住
+- 🕒 **本地化信息条** — 时间问候 + 免密钥天气（ipwho.is + Open-Meteo），四语言兜底
+- 📱 **响应式细节** — 桌面 / 平板 / 手机断点；320px 极窄屏下日语问候、天气兜底、歌词与曲名均保持单行可读；手机上导航收进全屏菜单
+- ♿ **可访问性与键盘** — 空格播放 / 暂停、左右切歌、Esc 关闭浮层；滑块 `aria-valuetext`、静音 `aria-pressed`、菜单 `aria-expanded` / `aria-current` 同步；减弱动态效果时停用项目墙滚动与多余动画
 
 **工程**
-
-- 🔍 **SEO** — canonical、OG 卡片、JSON-LD（ProfilePage + Person）、`robots.txt`、`sitemap.xml`
-- ⚡ **无构建、零依赖** — 三个文件 + 几张图，扔到任何静态托管就能跑
-- 🛡️ **渐进增强** — 无 JS 时用 `<noscript>` 兜底，不会白屏
+- 🔍 **SEO** — canonical、OG 卡片、JSON-LD（ProfilePage + Person + `sameAs` 占位）、`robots.txt`、`sitemap.xml`
+- ⚡ **无构建** — 纯 HTML + CSS + JS，零运行时依赖；CSS / JS 查询参数做缓存版本
+- 🚀 **可部署缓存策略** — `_headers` 为 Cloudflare Pages / Workers Static Assets 配置样式、脚本长期 `immutable` 缓存，音频与元数据分级缓存
+- 🛡️ **渐进增强** — 无 JS 时 `<noscript>` 兜底；系统减少动态效果时保留内容和操作
 
 ## 📷 截图
 
-| 纯暗 · 桌面主页 | 纯白 · 音乐播放器（播放列表展开） |
+| 纯暗 · 桌面主页 | 纯白 · 紧凑播放器与展开的播放列表 |
 |---|---|
-| ![纯暗桌面主页](screenshots/screenshot-1.webp) | ![纯白音乐播放器](screenshots/screenshot-2.webp) |
+| ![纯暗桌面主页](screenshots/screenshot-1.webp) | ![纯白紧凑播放器](screenshots/screenshot-2.webp) |
 
-| 纯白 · 移动端 | 纯暗 · 横向项目墙 |
+| 纯白 · 移动端 | 纯暗 · 项目墙与页脚 |
 |---|---|
-| ![纯白移动端](screenshots/screenshot-3.webp) | ![纯暗项目墙](screenshots/screenshot-4.webp) |
+| ![纯白移动端](screenshots/screenshot-3.webp) | ![纯暗项目墙与页脚](screenshots/screenshot-4.webp) |
+
+> README 截图直接取自 **yutian.me 线上实拍**，用于展示最终视觉与动效；音乐文件不随仓库分发。仓库里的可运行页面仍保持脱敏（示例身份、占位社交账号），且项目墙默认留空、不含任何真实项目。
 
 ## 🛠️ 技术说明
 
 | 部分 | 实现 |
 |---|---|
-| 布局 | CSS Grid（4 列 bento）+ 媒体查询降级 |
-| 材质 | 纯色 `--canvas-*` tokens：炭灰 / 雾白面板、更深的 `frame-inset` 项目卡、发丝描边与轻阴影；不使用 `backdrop-filter`、背景图或彩色渐变 |
-| 主题 | 首帧内联脚本读 `localStorage` / `prefers-color-scheme`；`[data-theme="light"]` 与 `[data-theme="dark"]` 两套 token，切换时用 View Transition 圆形揭示并由 `themechange` 让频谱画布重取主题色 |
-| 项目墙 | JS 为每行克隆一份列表 + 纯 `transform` 跑马灯；IntersectionObserver 离屏暂停、悬停 / 聚焦暂停；触屏与 `prefers-reduced-motion` 下停动画并改为 `scroll-snap` 手动横滑 |
-| 标签解析 | `DataView` 手写 FLAC 元数据块链 / ID3v2.3–2.4 帧解析，`fetch` + `Range` 只取文件头 |
-| 封面 | `createImageBitmap` → canvas 缩放到 256×256 → JPEG data URL |
-| 歌词 | 自写 LRC 解析（支持一行多时间戳），`requestAnimationFrame` 内做逐字插值 |
-| 频谱 | `createMediaElementSource` + `AnalyserNode`，仅在 `play` 时启动 rAF；暂停时画静态声纹 |
-| 静音 | 单一 `mute-btn` 切换 `audio.muted`；`volumechange` 同步喇叭 / 打叉图标、`aria-pressed` 与提示文字，`audio.volume` 固定 100% |
+| 布局 | CSS Grid（4 列 bento）+ 媒体查询降级；首排资料卡与状态条等高，社交 / 音乐 / 项目 / 页脚全宽 |
+| 材质 | 纯色 `--canvas-*` tokens：纯黑 / 纯白底、炭灰 / 雾白面板、嵌套 frame、发丝描边与轻阴影 |
+| 主题 | 首帧内联脚本读 `localStorage` / `prefers-color-scheme`；两套 token；`themechange` 通知频谱画布重取颜色 |
+| 项目墙 | 模板默认空位 `.project-marquee-empty`；放入 `.project-marquee-item` 后 JS 克隆列表 + 纯 `transform` 跑马灯，IntersectionObserver 离屏暂停，触屏与减弱动态改手动横滑 |
+| 播放器布局 | 桌面三栏横向：104px 封面 / 信息与进度 / 播放控制；≤700px 控制组退到底部一行；≤360px 再收紧封面与按钮 |
+| 单句歌词 | `updateLyrics(time)` 用二分查找外的顺序扫描定位当前句；每帧只更新一个 `.now-lyric-hit` 的 `clip-path`，进度量化到 0.5% 跳过重复写 |
+| 标签解析 | `DataView` 手写 FLAC 元数据块 / ID3v2.3–2.4 帧解析；sidecar 优先，失败回退内嵌标签 |
+| 封面 | sidecar 256×256 JPEG；或从内嵌封面解码后 canvas 缩放到 256px JPEG data URL |
+| 频谱 | `createMediaElementSource` + `AnalyserNode`，播放才启动 rAF，滚出视口自动停画；切主题即时重绘静态声纹 |
+| 语言动效 | CSS `--lang-dir` / `--lang-i` 驱动 CSS keyframes；JS 统一管理 timers，支持中途打断 |
+| 静音 | `mute-btn` 只切 `audio.muted`，`volumechange` 同步图标 / `aria-pressed` / 标题；`audio.volume` 固定 100% |
+| 更新日志 | 原生 `<dialog>` + `fetch('updates.json')`；标题与按钮走 i18n，条目内容由数据提供 |
 
 ## 📂 目录结构
 
 ```
 ├── index.html            # 页面结构 + 元信息 + 关键内联样式
-├── style.css             # 样式（Canvas UI 纯暗/纯白 tokens / Bento / 响应式）
-├── script.js             # 交互（播放器、解析、主题、i18n、项目墙、滚动）
+├── style.css             # 样式：Canvas UI tokens / Bento / 紧凑播放条 / 响应式
+├── script.js             # 交互：播放器、标签解析、四语言动效、主题、项目墙、更新日志
+├── updates.json          # 页脚更新日志数据（发版时在顶部追加一条）
+├── _headers              # Cloudflare 响应头 / 缓存策略
 ├── touxiang.PNG          # 头像
 ├── favicon.png           # 站点图标
 ├── robots.txt            # 爬虫协议
 ├── sitemap.xml           # 站点地图
 ├── screenshots/          # README 截图（4 张）
-├── .github/              # 社交预览图
-└── .gitignore
+└── .github/              # 社交预览图
 ```
 
-> 音乐（`.mp3` / `.flac`）与视频（`.mp4`）**不入库**：一首无损动辄 20–30MB，且涉及版权。仓库里只保留代码，想听歌请自己放文件（见下一节）。
+> 音乐（`.mp3` / `.flac`）与视频不入库：一首无损动辄 20–50MB，且涉及版权。仓库里只保留代码；`masters/` 母带、`metadata/` 歌词与封面 sidecar 也不随公开模板分发。想听歌请自己放音频文件（见下一节）。
 
 ## 🚀 本地运行
 
-必须用 **HTTP 服务**打开，不能双击 `index.html`——`fetch` 读音频元数据在 `file://` 下会被浏览器拦截。
+必须用 **HTTP 服务**打开，不能双击 `index.html`——`fetch` 读取音频 / 元数据在 `file://` 下会被浏览器拦截。
 
 ```bash
 python -m http.server 8000
@@ -97,100 +106,104 @@ python -m http.server 8000
 # 然后访问 http://localhost:8000
 ```
 
-把音频放进根目录，并在 `script.js` 顶部的 `playlist` 里登记：
+把音频放进根目录，并在 `script.js` 顶部 `playlist` 登记：
 
 ```js
 playlist: [
-  { src: '你的歌.mp3', title: '曲名 - 歌手' },
+  // 最简单：只写路径和曲名；封面与歌词从音频内嵌标签读取
+  { src: '我的歌.mp3', title: '曲名 - 歌手' },
+  // 可选：duration 让首屏未加载音频也先显示总时长
+  { src: '另一首.flac', title: '另一首 - 歌手', duration: 215.2 },
+  // 可选：meta 指向预生成的歌词 / 封面 JSON，首屏无需读取音频字节
+  { src: '第三首.mp3', title: '第三首 - 歌手', duration: 275.9, meta: 'metadata/song.json' },
 ]
 ```
 
-封面和歌词不需要额外配置：写进音频文件的标签（FLAC 的 VORBIS_COMMENT / PICTURE，MP3 的 ID3v2 USLT / APIC）就会自动读出来。
+`metadata/song.json` 的最小结构：`{ "lyrics": "[00:12.00] 第一句歌词…", "cover": "metadata/song.jpg" }`。不生成 sidecar 也完全可用：手写解析器会读音频内嵌的 FLAC `VORBIS_COMMENT` / `PICTURE` 或 MP3 ID3v2 标签。公开仓库默认的四首演示歌曲只是占位清单，不含音频。
 
 ## ☁️ 部署
 
-**Cloudflare Pages**（本站用的方案）：仓库连到 Pages，构建命令留空，输出目录填 `/`，推送到 `main` 即自动发布，自带全球 CDN 和免费 HTTPS。
+**Cloudflare Pages**：仓库连到 Pages，构建命令留空，输出目录填 `/`，推送到 `main` 即自动发布，自带全球 CDN 和免费 HTTPS。`_headers` 会被自动应用。
 
-**GitHub Pages**：Settings → Pages → Source 选 `main` / root，一分钟就能得到一个 `https://<用户名>.github.io/myhome/` 的预览地址。
+**Cloudflare Workers Static Assets**：也可用 `npx wrangler deploy` 的 Git 构建部署纯静态资源；`_headers` 同样生效。注意部分 Workers 静态资源请求不返回 Range，若希望首屏完全不读音频标签，可使用可选 sidecar；需要完整拖动进度时建议 Pages 或为音频配置支持 Range 的对象存储。
 
-**任意静态托管**：Vercel、Netlify、对象存储都行，没有服务端依赖。
+**GitHub Pages / Vercel / Netlify / 对象存储**：纯静态，无服务端依赖，均可直接托管。
 
 ## 🎨 改成你自己的
 
 | 想改什么 | 改哪里 |
 |---|---|
-| 名字 / 邮箱 / 项目链接 | `index.html` 里对应文本，和 `script.js` 里 `initLanguage()` 的 `translations` |
-| 主题与材质 | `style.css` 顶部 `[data-theme="light"]` / `[data-theme="dark"]` 里的 `--canvas-*` tokens（底色、面板、内框、描边、主按钮、图标底） |
-| 头像 / 图标 | `touxiang.PNG`、`favicon.png` |
-| 歌单 | `script.js` 顶部 `playlist` 数组，音频文件放根目录 |
-| 站点域名 | `index.html` 里所有 `https://www.yutian.me` 与 `sitemap.xml`、`robots.txt` |
+| 名字 / 邮箱 | `index.html` 的标题、meta、JSON-LD、品牌字标、loader、页脚；`script.js` 的 `translations`、MediaSession、document.title |
+| 社交账号 | `index.html` 的 `.social-grid` 四个 `href` 与 `.social-handle`，以及 JSON-LD `sameAs`；当前为 `@example` 占位 |
+| 主题与材质 | `style.css` 顶部 `[data-theme="light"]` / `[data-theme="dark"]` 的 `--canvas-*` tokens |
+| 头像 / 图标 | `touxiang.PNG`、`favicon.png`（请用你自己的图片） |
+| 项目墙 | `index.html` 的 `#project .project-marquee`；公开模板只留空位，按注释结构放入自己的 `.project-marquee-row / .project-marquee-list / .project-marquee-item`，文字同步到 `script.js` 的 `projectTitle` 或按需扩展四语字段 |
+| 歌单 | `script.js` 顶部 `playlist`，音频放根目录，可选 `duration` / `meta` |
+| 更新日志 | 编辑 `updates.json`，在 `entries` 最前面追加 `{ date, version, title, items }` |
+| 缓存策略 | `_headers`；改样式 / 脚本后同步递增 `index.html` 里的 `?v=` |
+| 站点域名 | `index.html` 中 `https://www.yutian.me`、`sitemap.xml`、`robots.txt` |
 
 ## ❓ 常见问题
 
-**Q：为什么播放器显示「未找到音频文件」？**
-仓库里没有音频文件（GitHub Pages 演示站就是这样）。把 `.mp3` / `.flac` 放进根目录，并在 `playlist` 里登记文件名即可。
+**Q：为什么播放器显示「未找到音频文件 / 未读到封面」？**  
+仓库不附带音频，GitHub Pages 演示站默认如此。把 `.mp3` / `.flac` 放进根目录，并让 `playlist` 的 `src` 与实际文件名一致即可；文件名含空格或中文没有关系。
 
-**Q：为什么封面 / 歌词是空的？**
-两种情况：音频本身没写标签（可以用 Mp3tag、foobar2000 补），或者你是用 `file://` 直接打开的（见「本地运行」）。
+**Q：为什么首屏只读 metadata sidecar，不是直接读音频？**  
+读取内嵌封面通常要下载 1–2MB，部分静态托管还会忽略 Range 直接返回整首音频。sidecar 把首屏开销降到十几 KB；没有 sidecar 时仍会自动回退到手写标签解析，功能不受影响。
 
-**Q：为什么页面没有音量滑杆？**
-现在音乐只保留**静音 / 取消静音**开关，音量大小交给系统或设备音量键控制。`audio.volume` 固定为 100%，静音只切换 `audio.muted`；旧版本存档里的 `volume` 字段会被忽略。
+**Q：歌词为什么只有一句？**  
+这是这一版的设计：像播放器底栏歌词一样，只显示当前演唱句并逐字扫亮，减少占屏。想改成整篇滚动歌词，可以在 `renderTrackMeta` / `updateLyrics` 基础上扩展。
 
-**Q：为什么刷新后歌曲不是从刚才的位置继续？**
-这是刻意的。播放进度记忆恢复时容易跳时间、卡在缓冲，所以只记「第几首」，不记进度和音量。
+**Q：为什么没有音量滑杆？**  
+只保留静音 / 取消静音开关，音量交给系统或设备。`audio.volume` 固定 100%，静音只切 `audio.muted`。
 
-**Q：能直接拿去当自己的主页吗？**
-可以。代码是 MIT，随便改、随便用；但头像、截图这些内容素材版权归作者，请换成你自己的再发布。
+**Q：打开更新日志后鼠标怎么了？**  
+原生 `<dialog>` 位于浏览器 top layer，自定义光标层在普通层会被遮住。现在弹窗打开时 `html` 会加 `dialog-open`，自动切回系统原生指针并隐藏自定义圆点 / 圆环，关闭后恢复。
 
-**Q：为什么页面上显示「示例用户」？**
-仓库里的姓名与邮箱是脱敏后的占位值：`示例用户` / `Example User`、`example@example.com`；JSON-LD 里的私人别名、搜索引擎平台验证码、头像图片的 EXIF/ICC 元数据也已移除。换成自己的名字时，改 `index.html` 与 `script.js` 里 `translations` 的对应字段即可。
+**Q：能直接拿去当自己的主页吗？**  
+代码是 MIT，可以自由改、商用，保留版权声明；但头像、截图、文案等内容素材版权归作者，请换成你自己的再发布。
+
+**Q：为什么页面显示「示例用户」而不是真人名字？**  
+这是公开模板的脱敏约定：姓名 `示例用户` / `Example User`，邮箱 `example@example.com`，社交链接与 `sameAs` 都是 `example` 占位。头像使用去掉隐私元数据的版本，HTML 不含任何私人账号或站点验证码；项目墙默认留空，不含站主的真实项目。README 截图按要求直接取自 yutian.me 线上实拍，因此图内显示的是线上实际公开的站名、联系方式与项目，运行仓库模板时不会出现这些资料。
 
 ## 📝 更新日志
 
+**2026-12-24 · v2026.12.24**
+
+- 播放器重做为紧凑播放条：桌面三栏横排、整体高度约 185px；手机端控制组移到底部；封面显示 sidecar 256px 图片或内嵌封面缩放
+- 歌词改为只显示当前演唱句：KTV 式逐字扫亮、换句上浮、前奏占位、过滤中英文制作名单；修复 ID3v2 UTF-16 `TXXX:USLT` 分隔符与 NUL 终止符解析
+- 四语言切换动效：方向感知退出 / 错峰进入、图标旋转、`aria-current` 当前项、支持中途打断与减弱动态
+- 新增社交联系方式板块（四个平台入口，响应式 2×2），演示账号全部脱敏为 `@example`
+- 联系方式移到页脚底部与版权 / 更新日志同栏；新增由 `updates.json` 驱动的原生弹窗更新日志，修复弹窗内鼠标指针消失
+- 播放器真正零预载：首屏不设置 `audio.src`，点播才请求；可选 `metadata/` 歌词封面 sidecar
+- 新增 `_headers` 长期缓存策略；320px 极窄屏细节修复；README、四张截图与社交预览同步刷新
+
 **2026-12-16 · v2026.12.16**
 
-- 视觉重构：移除 Liquid Glass、壁纸、氛围光斑与噪点，换成参考 canvasui.dev 的纯暗 `#000` / 纯白 `#fff` 双主题；中性灰实色面板、发丝描边、18px 圆角、黑白反转主按钮
-- 壁纸功能整体移除：删除壁纸层、切换按钮、视差 / 换图动画与 4 张壁纸资源；手机端不再强制暗色，主题开关全端可用
-- 项目区改为两行反向无缝横向滚动卡片墙：新增「柔光分贝」项目与「更多项目 · GitHub」引导卡（四语言同步）；桌面悬停 / 聚焦 / 离屏暂停，触屏手动横滑吸附，减弱动态时停动画
-- 播放器：移除音量滑杆、百分比与音量记忆，只保留静音键（喇叭 ↔ 打叉、`aria-pressed`），触屏也显示；播放中可随时静音 / 恢复，频谱随主题取色重绘
-- 文档、截图与社交预览图同步刷新
+- 视觉重构：移除 Liquid Glass、壁纸、氛围光斑与噪点，换成参考 canvasui.dev 的纯暗 / 纯白双主题；中性灰实色面板、发丝描边、18px 圆角、黑白反转主按钮
+- 壁纸功能整体移除；手机端不再强制暗色，主题开关全端可用
+- 项目区改为可无限循环的横向卡片墙；公开模板只保留样式与结构说明，不附带真实项目
+- 播放器移除音量滑杆，只保留静音键（喇叭 ↔ 打叉、`aria-pressed`），频谱随主题取色
 
 **2026-12-10 · v2026.12.10b**
 
-- 播放器重做：封面 / 标题歌手 / 频纹 / 时间轴 / 传送带五层结构，播放列表改为卡内折叠面板（不再盖住播放器）
-- 频谱修正：原来高频段接近 0，右半边像画坏；改为 128 段压缩成粗细随屏的柱子 + 高频补增益，暂停时画静态声纹，滚出视口自动停画
-- 歌词改为 KTV / QQ 音乐式推进：双层文字 + `clip-path` 跟随音频时钟连续揭开，按距离做远近层次，点击某句可跳转
-- 首屏：三张卡等行高对齐；天气 / 定位取不到时保留兜底行，卡片高度不再抖动；头像放大到 176px
-- 修复项目卡偶发 hover 失灵：3D 倾斜改为绕指针旋转（指针为不动点），行悬停位移改用内边距，不再把盒子推出指针
-- 性能：移除 60px 全屏模糊层与噪点混色通道、毛玻璃半径 40px→16px、光标 rAF 空闲停表、频谱 / 歌词按需绘制
-- 截图刷新
+- 播放器五层结构重做，播放列表改成卡内折叠面板；频谱修正为自适应圆角柱与静态声纹
+- 歌词改为逐字点亮；首屏三张卡对齐，兜底天气不抖高
+- 修复项目卡 hover 失灵与性能问题
 
 **2026-12-10 · v2026.12.10**
 
-- 项目列表新增三个：光鸭磁力油猴脚本、123 云盘磁力转存、DSH 对话回收站插件（四语言文案同步）
-- 演示数据脱敏：姓名/邮箱统一为占位值，移除 JSON-LD 私人别名与 `msvalidate.01` 验证码，清除头像 EXIF/ICC 元数据
+- 项目列表支持通过静态 HTML 扩充，四语言文字同步；公开仓库按脱敏要求不搬运站主的具体项目
+- 演示数据脱敏：姓名 / 邮箱统一为占位值，移除 JSON-LD 私人别名与站点验证码，清除头像元数据
 
-**2026-11-15**
+**2026-11-15 · v2026.11.15**
 
-- 歌词同步：改用 rAF 跟随音频时钟，高亮延迟 0.19s → 0.04s；高亮过渡 0.35s → 0.18s
+- 歌词改用 rAF 跟随音频时钟，高亮延迟 0.19s → 0.04s；项目墙暂停、主题揭示、卡片聚焦及柔和名字入场
 
-**2026-11**
+**更早**
 
-- 动效升级：双元素自定义光标、主题切换 View Transition 圆形揭示、卡片聚焦、名字失焦入场、壁纸视差
-- 播放器：点歌即播并收起列表；去掉播放进度记忆（只保留曲目与音量）
-- 歌单更新；截图刷新
-
-**2026-10（v2）**
-
-- 代码改为 MIT 许可（内容素材仍为作者所有）
-
-- 动态视频壁纸 → 静态双图壁纸（横/竖各两张，按朝向切换）
-- 顶栏重做：字标 + 发丝下划线导航 + 圆形工具钮，滚动收起
-- 播放器修复：卡片 3D 倾斜导致播放列表点不中、点歌不关闭列表、封面悬浮抖动
-- 去掉播放进度记忆，只保留曲目与音量
-- 首屏体积约 250KB（壁纸 150KB + 代码 45KB + 图标字体）
-
-**更早**：Bento Grid + Liquid Glass 初版、四语言、歌词逐字点亮、MediaSession。
+- 2026-11：双元素自定义光标、主题 View Transition、播放器点歌即播并收起列表
+- 2026-10：代码改 MIT、静态壁纸与顶栏重做、Bento Grid + 四语言初版
 
 ## 📄 许可
 
@@ -205,8 +218,6 @@ playlist: [
 
 ## ⭐ Star History
 
-如果这个项目对你有帮助，点个 Star 是对作者最大的鼓励。
-
 [![Star History Chart](https://api.star-history.com/svg?repos=xsfnb/myhome&type=Date)](https://star-history.com/#xsfnb/myhome&Date)
 
 ---
@@ -214,10 +225,10 @@ playlist: [
 <details>
 <summary>English</summary>
 
-A dependency-free personal homepage: CSS Grid bento layout, a Canvas UI-inspired pure black / pure white monochrome theme with matte neutral surfaces, a two-row infinite horizontal project wall, four languages, and a hand-written music player that parses FLAC metadata blocks and MP3 ID3v2 tags (embedded cover art + LRC lyrics) without any library. No wallpaper, no glass effects, no build step — three files and a few images.
+A dependency-free personal homepage template: CSS Grid bento layout, a Canvas UI-inspired pure black / pure white monochrome theme, a two-row infinite horizontal project wall, social contact tiles, four languages with a staggered switch animation, and a hand-written music player that parses FLAC metadata blocks and MP3 ID3v2 tags without any library.
 
-The player keeps only a mute toggle (no on-page volume slider); volume is controlled by the system / device.
+The player is a compact bar: cover, track info, spectrum, progress and controls fit in roughly 185px on desktop. Only the currently sung lyric line is shown and swept with a karaoke highlight. Audio is not preloaded at all — the source is attached only when playback starts. Optional lightweight metadata sidecars are supported; otherwise embedded cover art and lyrics are read directly. A JSON-driven changelog dialog and safe custom-cursor handling are included.
 
-Demo: <https://www.yutian.me> · License: MIT for code, All Rights Reserved for content (see above).
+All names, emails and social links in this public edition are placeholders: `示例用户` / `Example User`, `example@example.com`, `@example`. Demo: <https://www.yutian.me> · License: MIT for code, All Rights Reserved for content.
 
 </details>

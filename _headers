@@ -1,0 +1,40 @@
+# Cloudflare Workers Static Assets / Pages 响应头（放在站点根目录）
+# 基础安全响应头
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# 带 ?v= 版本参数的样式与脚本：内容变了就换版本号，可放心一年强缓存
+/style.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/script.js
+  Cache-Control: public, max-age=31536000, immutable
+
+# 图片与站点图标：缓存一周
+/favicon.png
+  Cache-Control: public, max-age=604800
+
+/touxiang.PNG
+  Cache-Control: public, max-age=604800
+
+# 预生成的歌词 JSON 与 256px 封面：小文件缓存一周，音频标签换了也会跟着换
+/metadata/*
+  Cache-Control: public, max-age=604800
+
+# 音频体积大且文件名带版本参数：一年强缓存，重复收听不再回源验证
+/*.flac
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.mp3
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.m4a
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.ogg
+  Cache-Control: public, max-age=31536000, immutable
+
+# 更新日志由页面按需拉取，每次都校验最新版本
+/updates.json
+  Cache-Control: public, max-age=0, must-revalidate
