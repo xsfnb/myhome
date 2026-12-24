@@ -430,6 +430,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
             marquee.classList.add('is-ready');
 
+            // 触屏 / 减少动态效果时没有自动跑马灯，卡片虽然能横向滑动，但滚动条隐藏后新用户未必看得出来。
+            // 仅在“手动横滑模式”且任一行确实溢出时显示文字手势提示；桌面自动滚动或项目为空时不占位。
+            const manualQuery = window.matchMedia('(hover: none), (pointer: coarse), (prefers-reduced-motion: reduce)');
+            const swipeHint = document.querySelector('.project-swipe-hint');
+            const syncSwipeHint = () => {
+                const rows = [...marquee.querySelectorAll('.project-marquee-row')];
+                const scrollable = manualQuery.matches && rows.some(row => row.scrollWidth - row.clientWidth > 2);
+                if (swipeHint) swipeHint.classList.toggle('is-visible', scrollable);
+                marquee.classList.toggle('is-manual-scroll', scrollable);
+            };
+            this._syncProjectSwipeHint = syncSwipeHint;
+            syncSwipeHint();
+            requestAnimationFrame(syncSwipeHint);
+            if ('ResizeObserver' in window) {
+                this._projectResizeObserver = new ResizeObserver(syncSwipeHint);
+                this._projectResizeObserver.observe(marquee);
+            }
+            // 旋转屏幕 / 分屏改变卡片宽度时也重新判断；没有 ResizeObserver 的旧浏览器同样能收到。
+            window.addEventListener('resize', syncSwipeHint, { passive: true });
+            if (manualQuery.addEventListener) manualQuery.addEventListener('change', syncSwipeHint);
+            else if (manualQuery.addListener) manualQuery.addListener(syncSwipeHint);
+
             // 离开视口自动暂停（CSS 里动画默认 paused，进入视口才 running）
             if ('IntersectionObserver' in window) {
                 const observer = new IntersectionObserver((entries) => {
@@ -729,10 +751,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         initLanguage() {
             this.translations = {
-                zh: { name: "示例用户", contact: "联系方式", email: "example@example.com", socialTitle: "社交联系方式", updates: "更新日志", updatesTitle: "最近更新", footer: "当回忆失去了情感，便成了记忆", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 来自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "当前天气", weatherError: "天气加载失败", weatherFallback: "天气暂时没取到", apiKeyError: "API密钥配置错误", linkCopied: "链接已复制！", hobbyTitle: "爱好", hobbyMusic: "听音乐", loading: "加载中...", musicLoadError: "音乐加载失败", projectTitle: "我的项目",  },
-                'zh-TW': { name: "示例用户", contact: "聯絡方式", email: "example@example.com", socialTitle: "社交聯絡方式", updates: "更新日誌", updatesTitle: "最近更新", footer: "當回憶失去了情感，便成了記憶", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 來自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "當前天氣", weatherError: "天氣載入失敗", weatherFallback: "天氣暫時沒取到", apiKeyError: "API金鑰配置錯誤", linkCopied: "連結已複製！", hobbyTitle: "愛好", hobbyMusic: "聽音樂", loading: "載入中...", musicLoadError: "音樂載入失敗", projectTitle: "我的專案",  },
-                ja: { name: "示例用户", contact: "連絡先", email: "example@example.com", socialTitle: "ソーシャル連絡先", updates: "更新履歴", updatesTitle: "最近の更新", footer: "思い出が感情を失うと、記憶になる", morning: "おはよう", noon: "こんにちは", evening: "こんばんは", from: "{country} からの訪問者様、こんにちは", unknown: "こんにちは、見知らぬ方", visitorFallback: "こんにちは、ようこそ", weatherPrefix: "現在の天気", weatherError: "天気の読み込みに失敗しました", weatherFallback: "天気を取得できません", apiKeyError: "APIキーの設定エラー", linkCopied: "リンクがコピーされました！", hobbyTitle: "趣味", hobbyMusic: "音楽鑑賞", loading: "読み込み中...", musicLoadError: "音楽の読み込みに失敗しました", projectTitle: "私のプロジェクト",  },
-                en: { name: "Example User", contact: "Contact", email: "example@example.com", socialTitle: "Social Links", updates: "Changelog", updatesTitle: "Latest updates", footer: "When memories lose emotion, they become memory", morning: "Good morning", noon: "Good afternoon", evening: "Good evening", from: "Hello, friend from {country}", unknown: "Hello, stranger", visitorFallback: "Hello, friend", weatherPrefix: "Current weather", weatherError: "Failed to load weather", weatherFallback: "Weather unavailable", apiKeyError: "API key configuration error", linkCopied: "Link copied!", hobbyTitle: "Hobby", hobbyMusic: "Listening to Music", loading: "Loading...", musicLoadError: "Music load failed", projectTitle: "My Projects",  }
+                zh: { name: "示例用户", contact: "联系方式", email: "example@example.com", socialTitle: "社交联系方式", updates: "更新日志", updatesTitle: "最近更新", footer: "当回忆失去了情感，便成了记忆", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 来自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "当前天气", weatherError: "天气加载失败", weatherFallback: "天气暂时没取到", apiKeyError: "API密钥配置错误", linkCopied: "链接已复制！", hobbyTitle: "爱好", hobbyMusic: "听音乐", loading: "加载中...", musicLoadError: "音乐加载失败", projectSwipeHint: "左右滑动查看更多", projectTitle: "我的项目",  },
+                'zh-TW': { name: "示例用户", contact: "聯絡方式", email: "example@example.com", socialTitle: "社交聯絡方式", updates: "更新日誌", updatesTitle: "最近更新", footer: "當回憶失去了情感，便成了記憶", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 來自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "當前天氣", weatherError: "天氣載入失敗", weatherFallback: "天氣暫時沒取到", apiKeyError: "API金鑰配置錯誤", linkCopied: "連結已複製！", hobbyTitle: "愛好", hobbyMusic: "聽音樂", loading: "載入中...", musicLoadError: "音樂載入失敗", projectSwipeHint: "左右滑動看更多", projectTitle: "我的專案",  },
+                ja: { name: "示例用户", contact: "連絡先", email: "example@example.com", socialTitle: "ソーシャル連絡先", updates: "更新履歴", updatesTitle: "最近の更新", footer: "思い出が感情を失うと、記憶になる", morning: "おはよう", noon: "こんにちは", evening: "こんばんは", from: "{country} からの訪問者様、こんにちは", unknown: "こんにちは、見知らぬ方", visitorFallback: "こんにちは、ようこそ", weatherPrefix: "現在の天気", weatherError: "天気の読み込みに失敗しました", weatherFallback: "天気を取得できません", apiKeyError: "APIキーの設定エラー", linkCopied: "リンクがコピーされました！", hobbyTitle: "趣味", hobbyMusic: "音楽鑑賞", loading: "読み込み中...", musicLoadError: "音楽の読み込みに失敗しました", projectSwipeHint: "左右にスワイプ", projectTitle: "私のプロジェクト",  },
+                en: { name: "Example User", contact: "Contact", email: "example@example.com", socialTitle: "Social Links", updates: "Changelog", updatesTitle: "Latest updates", footer: "When memories lose emotion, they become memory", morning: "Good morning", noon: "Good afternoon", evening: "Good evening", from: "Hello, friend from {country}", unknown: "Hello, stranger", visitorFallback: "Hello, friend", weatherPrefix: "Current weather", weatherError: "Failed to load weather", weatherFallback: "Weather unavailable", apiKeyError: "API key configuration error", linkCopied: "Link copied!", hobbyTitle: "Hobby", hobbyMusic: "Listening to Music", loading: "Loading...", musicLoadError: "Music load failed", projectSwipeHint: "Swipe for more", projectTitle: "My Projects",  }
             };
             this.currentLang = "zh";
             this.visitorCountry = null;

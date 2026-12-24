@@ -1368,6 +1368,52 @@ audio {
   margin-bottom: 0.1rem;
 }
 
+.project-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.85rem;
+  min-width: 0;
+}
+
+.project-card .project-header .section-title {
+  margin: 0 !important;
+}
+
+/* 触屏没有自动跑马灯，用一枚克制但清楚的手势提示告诉用户每行可左右滑动。
+   默认隐藏；initProjectMarquee 确认当前为手动横滑且有溢出后才加 .is-visible。 */
+.project-swipe-hint {
+  display: none;
+  align-items: center;
+  gap: 0.42rem;
+  flex: 0 0 auto;
+  padding: 0.36rem 0.68rem;
+  color: var(--text-secondary);
+  background: var(--canvas-control-bg);
+  border: 1px solid var(--canvas-border);
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.project-swipe-hint i {
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  animation: project-swipe-nudge 1.9s ease-in-out infinite;
+}
+
+@keyframes project-swipe-nudge {
+  0%, 100% { transform: translateX(-0.12rem); }
+  50% { transform: translateX(0.12rem); }
+}
+
 .project-marquee {
   /* 卡片宽度/间距集中在这里：桌面 288px，窄屏随视口缩小 */
   --project-tile-width: 18rem;
@@ -1769,6 +1815,7 @@ body:hover .cursor-glow { opacity: 1; }
   .project-marquee-item { scroll-snap-align: start; }
   .project-marquee .project-marquee-list.is-clone,
   .project-marquee .project-marquee-list[aria-hidden="true"] { display: none; }
+  .project-swipe-hint.is-visible { display: inline-flex; }
 }
 
 /* ========== Liquid Glass 点缀效果 ========== */
@@ -2414,6 +2461,9 @@ html:not(.has-cursor) .cursor-ring { display: none; }
   .project-marquee .project-marquee-list[aria-hidden="true"] { display: none; }
   .project-link, .project-link-icon, .project-arrow { transition: none; }
   .project-link:hover { transform: none; }
+  /* 桌面上因“减少动态效果”退化为手动横滑时同样显示文字提示，但不再让箭头来回动 */
+  .project-swipe-hint.is-visible { display: inline-flex; }
+  .project-swipe-hint i { animation: none; }
 }
 
 /* ============================================================
@@ -3616,6 +3666,18 @@ html[data-theme] .project-marquee {
     padding: 0.58rem 1.15rem !important;
     font-size: 0.8rem !important;
   }
+}
+
+/* 320px 极窄屏：日语 / 英语标题较长，收紧提示字号与内边距，仍与标题排在同一行 */
+@media (max-width: 340px) {
+  .project-header { gap: 0.4rem 0.45rem; }
+  .project-swipe-hint {
+    gap: 0.32rem;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.015em;
+  }
+  .project-swipe-hint i { font-size: 0.65rem; }
 }
 
 html.has-cursor.dialog-open,

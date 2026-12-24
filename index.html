@@ -92,7 +92,7 @@
     </style>
 
     <!-- 带版本号，避免浏览器/CDN 继续用旧样式（改版后不刷新就会错位） -->
-    <link rel="stylesheet" href="style.css?v=20261224d">
+    <link rel="stylesheet" href="style.css?v=20261224e">
 </head>
 <body>
     <!-- 无 JS / 脚本报错兜底：别让加载动画把整页挡住 -->
@@ -315,7 +315,14 @@
 
         <div class="grid-item project-card" id="project">
             <div class="project-text">
-                <div class="section-title fade-text" data-key="projectTitle">我的项目</div>
+                <div class="project-header">
+                    <div class="section-title fade-text" data-key="projectTitle">我的项目</div>
+                    <!-- 触屏且项目行有溢出时自动显示「左右滑动查看更多」；模板为空或桌面自动滚动时不显示 -->
+                    <div class="project-swipe-hint" aria-hidden="true">
+                        <i class="fas fa-arrows-left-right"></i>
+                        <span data-key="projectSwipeHint">左右滑动查看更多</span>
+                    </div>
+                </div>
 
                 <!-- 公开模板：项目展示位默认留空，不包含任何真实项目。
                      添加自己的项目时，按原结构在此放 .project-marquee-row / .project-marquee-track / .project-marquee-list，
@@ -373,6 +380,6 @@
     </div>
 
 
-    <script src="script.js?v=20261224d"></script>
+    <script src="script.js?v=20261224e"></script>
 </body>
 </html>

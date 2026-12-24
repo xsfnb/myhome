@@ -7,7 +7,7 @@
   <img alt="无框架" src="https://img.shields.io/badge/HTML%20%2B%20CSS%20%2B%20JS-无框架、无构建-111111?style=flat-square">
   <img alt="主题" src="https://img.shields.io/badge/主题-纯暗%20%2F%20纯白-262626?style=flat-square">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-3da639?style=flat-square"></a>
-  <a href="https://github.com/xsfnb/myhome/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/xsfnb/myhome?style=flat-square&color=0071e3&cacheBust=20261224"></a>
+  <a href="https://github.com/xsfnb/myhome/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/xsfnb/myhome?style=flat-square&color=0071e3&cacheBust=20261224b"></a>
 </p>
 
 ![示例用户主页截图](screenshots/screenshot-1.webp)
@@ -34,7 +34,7 @@
 
 **界面与交互**
 - ⬛ **Canvas UI 纯黑白主题** — 纯暗 `#000` / 纯白 `#fff` 底色、炭灰 / 雾白面板、18px 圆角、黑白反转主按钮；首帧前应用主题避免闪烁，切换用 View Transition 圆形揭示
-- 🎞️ **横向项目墙（模板默认留空）** — 公开模板不包含任何真实项目，只显示中性空位；按 README 的结构加入自己的卡片后即启用两行反向无缝跑马灯，悬停 / 聚焦 / 离屏暂停，触屏改为手动横滑吸附
+- 🎞️ **横向项目墙（模板默认留空）** — 公开模板不包含任何真实项目，只显示中性空位；按 README 的结构加入自己的卡片后即启用两行反向无缝跑马灯，悬停 / 聚焦 / 离屏暂停，触屏改为手动横滑吸附。触屏或开启减少动态效果、且项目行确实有溢出时，标题旁会显示四语手势提示（左右滑动查看更多 / Swipe for more），不再只有隐藏的横滑操作
 - 🔗 **社交联系方式** — 四个等宽平台入口（X / YouTube / Discord / GitHub），整卡可点、新窗口安全打开，支持悬停微抬升、聚焦描边与点击涟漪；窄屏自动 2×2
 - 🌍 **四语言** — 简中 / 繁中 / 日语 / English。切换时旧文案沿反方向淡出模糊，新文案按屏幕可见顺序错峰滑入，顶栏语言图标轻转一圈；快速连点不串字，尊重 `prefers-reduced-motion`
 - 📧 **页脚整合** — 联系方式位于页面最底部的页脚，与版权、更新日志同栏；桌面左右排开，手机居中堆叠
@@ -68,7 +68,7 @@
 | 布局 | CSS Grid（4 列 bento）+ 媒体查询降级；首排资料卡与状态条等高，社交 / 音乐 / 项目 / 页脚全宽 |
 | 材质 | 纯色 `--canvas-*` tokens：纯黑 / 纯白底、炭灰 / 雾白面板、嵌套 frame、发丝描边与轻阴影 |
 | 主题 | 首帧内联脚本读 `localStorage` / `prefers-color-scheme`；两套 token；`themechange` 通知频谱画布重取颜色 |
-| 项目墙 | 模板默认空位 `.project-marquee-empty`；放入 `.project-marquee-item` 后 JS 克隆列表 + 纯 `transform` 跑马灯，IntersectionObserver 离屏暂停，触屏与减弱动态改手动横滑 |
+| 项目墙 | 模板默认空位 `.project-marquee-empty`；放入 `.project-marquee-item` 后 JS 克隆列表 + 纯 `transform` 跑马灯，IntersectionObserver 离屏暂停，触屏与减弱动态改手动横滑。`initProjectMarquee` 用媒体查询 + `ResizeObserver` 判断溢出，仅按需显示 `.project-swipe-hint`（`pointer-events: none`，不拦截触摸），四语与 320px 单行适配，减少动态时箭头静止 |
 | 播放器布局 | 桌面三栏横向：104px 封面 / 信息与进度 / 播放控制；≤700px 控制组退到底部一行；≤360px 再收紧封面与按钮 |
 | 单句歌词 | `updateLyrics(time)` 用二分查找外的顺序扫描定位当前句；每帧只更新一个 `.now-lyric-hit` 的 `clip-path`，进度量化到 0.5% 跳过重复写 |
 | 标签解析 | `DataView` 手写 FLAC 元数据块 / ID3v2.3–2.4 帧解析；sidecar 优先，失败回退内嵌标签 |
@@ -167,6 +167,14 @@ playlist: [
 这是公开模板的脱敏约定：姓名 `示例用户` / `Example User`，邮箱 `example@example.com`，社交链接与 `sameAs` 都是 `example` 占位。头像使用去掉隐私元数据的版本，HTML 不含任何私人账号或站点验证码；项目墙默认留空，不含站主的真实项目。README 截图按要求直接取自 yutian.me 线上实拍，因此图内显示的是线上实际公开的站名、联系方式与项目，运行仓库模板时不会出现这些资料。
 
 ## 📝 更新日志
+
+**2026-12-24 · v2026.12.24b**
+
+- 触屏项目墙保留手动横滑、惯性滚动与吸附，并在标题旁新增手势提示：中文「左右滑动查看更多」、繁中「左右滑動看更多」、日语「左右にスワイプ」、English「Swipe for more」；箭头用 1.9s 的轻微往返动画示意左右方向
+- 提示只在设备处于手动横滑模式（`hover: none`、`pointer: coarse` 或 `prefers-reduced-motion: reduce`）且任一行确实有横向溢出时显示；桌面精细指针自动跑马灯、减少动态时的桌面手动退化、卡片放得下、空项目模板均有对应逻辑
+- 手势提示 `aria-hidden` 且 `pointer-events: none`，不会抢焦点、拦截手势或挡住项目点击；用 `ResizeObserver` + `resize` 监听在横竖屏切换后重新判断；`prefers-reduced-motion` 下文字仍显示但箭头不再晃动
+- 320px 极窄屏下收紧字号与内边距，日语 / 英语较长标题也能与提示保持同一行；四语言切换时提示同步更新
+- 缓存版本递增为 `20261224e`；公开脱敏版本同步该交互，但项目墙默认为空，所以提示在公开模板中保持隐藏，添加自己的项目并产生横向溢出后才出现
 
 **2026-12-24 · v2026.12.24**
 
