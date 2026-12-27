@@ -1,5 +1,7 @@
 # 雨天 · 动态交互式个人主页
 
+**简体中文** | [English](README.en.md)
+
 > 一个**纯前端、零依赖**的个人主页模板：Bento Grid + Canvas UI 纯暗 / 纯白双主题 + 可自行填充的横向项目墙 + 社交联系方式板块 + 只显示当前句的紧凑播放条，外加一个能读 FLAC / ID3 标签（内嵌封面 + LRC 歌词）的在线音乐播放器。四语言切换自带错峰动效，更新日志由独立 JSON 驱动。
 
 <p>
@@ -81,6 +83,8 @@
 ## 📂 目录结构
 
 ```
+├── README.md             # 中文说明（本文件）
+├── README.en.md          # English documentation
 ├── index.html            # 页面结构 + 元信息 + 关键内联样式
 ├── style.css             # 样式：Canvas UI tokens / Bento / 紧凑播放条 / 响应式
 ├── script.js             # 交互：播放器、标签解析、四语言动效、主题、项目墙、更新日志
@@ -234,16 +238,3 @@ playlist: [
 ## ⭐ Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=xsfnb/myhome&type=Date)](https://star-history.com/#xsfnb/myhome&Date)
-
----
-
-<details>
-<summary>English</summary>
-
-A dependency-free personal homepage template: CSS Grid bento layout, a Canvas UI-inspired pure black / pure white monochrome theme, a two-row infinite horizontal project wall, social contact tiles, four languages with a staggered switch animation, and a hand-written music player that parses FLAC metadata blocks and MP3 ID3v2 tags without any library.
-
-The player is a compact bar: cover, track info, spectrum, progress and controls fit in roughly 185px on desktop. Only the currently sung lyric line is shown and swept with a karaoke highlight. Audio is not preloaded at all — the source is attached only when playback starts. Optional lightweight metadata sidecars are supported; otherwise embedded cover art and lyrics are read directly. A JSON-driven changelog dialog and safe custom-cursor handling are included.
-
-All names, emails and social links in this public edition are placeholders: `示例用户` / `Example User`, `example@example.com`, `@example`. Demo: <https://www.yutian.me> · License: MIT for code, All Rights Reserved for content.
-
-</details>
