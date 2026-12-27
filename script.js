@@ -25,7 +25,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         init() {
             document.body.classList.add('js'); // 用于 CSS 渐进增强（无 JS 时板块可见）
-            this.initPreloader();
+            this.initEntranceAnimations();
             this.initSpatialEngine();
             this.initTheme();
             // 先克隆跑马灯列表，再初始化语言：applyLanguage 会遍历到克隆卡片，四语切换才能同步。
@@ -493,41 +493,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         },
 
-        initPreloader() {
-            const pre = document.getElementById('preloader');
-            if (!pre) return;
-            const fill = document.getElementById('loaderFill');
-            const pct = document.getElementById('loaderPct');
-            const DURATION = 1500;
-            let done = false;
-            const finish = () => {
-                if (done) return;
-                done = true;
-                if (fill) fill.style.width = '100%';
-                if (pct) pct.textContent = '100%';
-                setTimeout(() => {
-                    pre.classList.add('done'); // 左右帷幕分割拉开
-                    this.initEntranceAnimations(); // 进场后触发板块 reveal / 文字 split
-                    setTimeout(() => { pre.style.display = 'none'; }, 1150);
-                }, 300);
-            };
-            const start = performance.now();
-            const tick = (now) => {
-                const t = Math.min(1, (now - start) / DURATION);
-                // easeOutCubic 缓动
-                const eased = 1 - Math.pow(1 - t, 3);
-                const val = Math.round(eased * 100);
-                if (fill) fill.style.width = val + '%';
-                if (pct) pct.textContent = val + '%';
-                if (t < 1) requestAnimationFrame(tick);
-                else finish();
-            };
-            requestAnimationFrame(tick);
-            // 兜底：即使卡住，最多等 DURATION+1.5s 也完成
-            setTimeout(finish, DURATION + 1500);
-        },
-
-        // 加载完成后的入场动画：板块滚动 reveal + 名字逐字 split
+        // 入场动画：板块滚动 reveal + 名字逐字 split
         initEntranceAnimations() {
             this.initScrollReveal();
             this.initSplitText();
@@ -751,10 +717,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         initLanguage() {
             this.translations = {
-                zh: { name: "示例用户", contact: "联系方式", email: "example@example.com", socialTitle: "社交联系方式", updates: "更新日志", updatesTitle: "最近更新", footer: "当回忆失去了情感，便成了记忆", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 来自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "当前天气", weatherError: "天气加载失败", weatherFallback: "天气暂时没取到", apiKeyError: "API密钥配置错误", linkCopied: "链接已复制！", hobbyTitle: "爱好", hobbyMusic: "听音乐", loading: "加载中...", musicLoadError: "音乐加载失败", projectSwipeHint: "左右滑动查看更多", projectTitle: "我的项目",  },
-                'zh-TW': { name: "示例用户", contact: "聯絡方式", email: "example@example.com", socialTitle: "社交聯絡方式", updates: "更新日誌", updatesTitle: "最近更新", footer: "當回憶失去了情感，便成了記憶", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 來自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "當前天氣", weatherError: "天氣載入失敗", weatherFallback: "天氣暫時沒取到", apiKeyError: "API金鑰配置錯誤", linkCopied: "連結已複製！", hobbyTitle: "愛好", hobbyMusic: "聽音樂", loading: "載入中...", musicLoadError: "音樂載入失敗", projectSwipeHint: "左右滑動看更多", projectTitle: "我的專案",  },
-                ja: { name: "示例用户", contact: "連絡先", email: "example@example.com", socialTitle: "ソーシャル連絡先", updates: "更新履歴", updatesTitle: "最近の更新", footer: "思い出が感情を失うと、記憶になる", morning: "おはよう", noon: "こんにちは", evening: "こんばんは", from: "{country} からの訪問者様、こんにちは", unknown: "こんにちは、見知らぬ方", visitorFallback: "こんにちは、ようこそ", weatherPrefix: "現在の天気", weatherError: "天気の読み込みに失敗しました", weatherFallback: "天気を取得できません", apiKeyError: "APIキーの設定エラー", linkCopied: "リンクがコピーされました！", hobbyTitle: "趣味", hobbyMusic: "音楽鑑賞", loading: "読み込み中...", musicLoadError: "音楽の読み込みに失敗しました", projectSwipeHint: "左右にスワイプ", projectTitle: "私のプロジェクト",  },
-                en: { name: "Example User", contact: "Contact", email: "example@example.com", socialTitle: "Social Links", updates: "Changelog", updatesTitle: "Latest updates", footer: "When memories lose emotion, they become memory", morning: "Good morning", noon: "Good afternoon", evening: "Good evening", from: "Hello, friend from {country}", unknown: "Hello, stranger", visitorFallback: "Hello, friend", weatherPrefix: "Current weather", weatherError: "Failed to load weather", weatherFallback: "Weather unavailable", apiKeyError: "API key configuration error", linkCopied: "Link copied!", hobbyTitle: "Hobby", hobbyMusic: "Listening to Music", loading: "Loading...", musicLoadError: "Music load failed", projectSwipeHint: "Swipe for more", projectTitle: "My Projects",  }
+                zh: { name: "示例用户", contact: "联系方式", email: "example@example.com", socialTitle: "社交联系方式", updates: "更新日志", updatesTitle: "最近更新", footer: "当回忆失去了情感，便成了记忆", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 来自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "当前天气", weatherError: "天气加载失败", weatherFallback: "天气暂时没取到", apiKeyError: "API密钥配置错误", linkCopied: "链接已复制！", hobbyTitle: "爱好", hobbyMusic: "听音乐", loading: "加载中...", musicLoadError: "音乐加载失败", projectSwipeHint: "左右滑动查看更多", projectTitle: "我的项目", },
+                'zh-TW': { name: "示例用户", contact: "聯絡方式", email: "example@example.com", socialTitle: "社交聯絡方式", updates: "更新日誌", updatesTitle: "最近更新", footer: "當回憶失去了情感，便成了記憶", morning: "早上好", noon: "中午好", evening: "晚上好", from: "你好, 來自 {country} 的朋友", unknown: "你好, 陌生人", visitorFallback: "你好，朋友", weatherPrefix: "當前天氣", weatherError: "天氣載入失敗", weatherFallback: "天氣暫時沒取到", apiKeyError: "API金鑰配置錯誤", linkCopied: "連結已複製！", hobbyTitle: "愛好", hobbyMusic: "聽音樂", loading: "載入中...", musicLoadError: "音樂載入失敗", projectSwipeHint: "左右滑動看更多", projectTitle: "我的專案", },
+                ja: { name: "示例用户", contact: "連絡先", email: "example@example.com", socialTitle: "ソーシャル連絡先", updates: "更新履歴", updatesTitle: "最近の更新", footer: "思い出が感情を失うと、記憶になる", morning: "おはよう", noon: "こんにちは", evening: "こんばんは", from: "{country} からの訪問者様、こんにちは", unknown: "こんにちは、見知らぬ方", visitorFallback: "こんにちは、ようこそ", weatherPrefix: "現在の天気", weatherError: "天気の読み込みに失敗しました", weatherFallback: "天気を取得できません", apiKeyError: "APIキーの設定エラー", linkCopied: "リンクがコピーされました！", hobbyTitle: "趣味", hobbyMusic: "音楽鑑賞", loading: "読み込み中...", musicLoadError: "音楽の読み込みに失敗しました", projectSwipeHint: "左右にスワイプ", projectTitle: "私のプロジェクト", },
+                en: { name: "Example User", contact: "Contact", email: "example@example.com", socialTitle: "Social Links", updates: "Changelog", updatesTitle: "Latest updates", footer: "When memories lose emotion, they become memory", morning: "Good morning", noon: "Good afternoon", evening: "Good evening", from: "Hello, friend from {country}", unknown: "Hello, stranger", visitorFallback: "Hello, friend", weatherPrefix: "Current weather", weatherError: "Failed to load weather", weatherFallback: "Weather unavailable", apiKeyError: "API key configuration error", linkCopied: "Link copied!", hobbyTitle: "Hobby", hobbyMusic: "Listening to Music", loading: "Loading...", musicLoadError: "Music load failed", projectSwipeHint: "Swipe for more", projectTitle: "My Projects", }
             };
             this.currentLang = "zh";
             this.visitorCountry = null;

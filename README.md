@@ -7,7 +7,7 @@
   <img alt="无框架" src="https://img.shields.io/badge/HTML%20%2B%20CSS%20%2B%20JS-无框架、无构建-111111?style=flat-square">
   <img alt="主题" src="https://img.shields.io/badge/主题-纯暗%20%2F%20纯白-262626?style=flat-square">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-3da639?style=flat-square"></a>
-  <a href="https://github.com/xsfnb/myhome/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/xsfnb/myhome?style=flat-square&color=0071e3&cacheBust=20261224b"></a>
+  <a href="https://github.com/xsfnb/myhome/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/xsfnb/myhome?style=flat-square&color=0071e3&cacheBust=20261228"></a>
 </p>
 
 ![示例用户主页截图](screenshots/screenshot-1.webp)
@@ -133,7 +133,7 @@ playlist: [
 
 | 想改什么 | 改哪里 |
 |---|---|
-| 名字 / 邮箱 | `index.html` 的标题、meta、JSON-LD、品牌字标、loader、页脚；`script.js` 的 `translations`、MediaSession、document.title |
+| 名字 / 邮箱 | `index.html` 的标题、meta、JSON-LD、品牌字标、页脚；`script.js` 的 `translations`、MediaSession、document.title |
 | 社交账号 | `index.html` 的 `.social-grid` 四个 `href` 与 `.social-handle`，以及 JSON-LD `sameAs`；当前为 `@example` 占位 |
 | 主题与材质 | `style.css` 顶部 `[data-theme="light"]` / `[data-theme="dark"]` 的 `--canvas-*` tokens |
 | 头像 / 图标 | `touxiang.PNG`、`favicon.png`（请用你自己的图片） |
@@ -167,6 +167,13 @@ playlist: [
 这是公开模板的脱敏约定：姓名 `示例用户` / `Example User`，邮箱 `example@example.com`，社交链接与 `sameAs` 都是 `example` 占位。头像使用去掉隐私元数据的版本，HTML 不含任何私人账号或站点验证码；项目墙默认留空，不含站主的真实项目。README 截图按要求直接取自 yutian.me 线上实拍，因此图内显示的是线上实际公开的站名、联系方式与项目，运行仓库模板时不会出现这些资料。
 
 ## 📝 更新日志
+
+**2026-12-28 · v2026.12.28**
+
+- 移除访问加载动画：首页不再播放头像、进度条、百分比与左右帷幕，打开页面直接显示内容
+- 保留卡片进入视口渐显、名字逐字浮现、主题圆形揭示等轻量动效，不影响直接阅读和操作
+- 清理已废弃的 `preloader` 样式与脚本，`style.css` / `script.js` 缓存版本递增为 `20261228c`
+- 公开脱敏模板同步同一行为：示例身份、占位社交账号与空项目墙保持不变，不包含站主的真实项目或私人数据
 
 **2026-12-24 · v2026.12.24b**
 

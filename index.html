@@ -92,28 +92,15 @@
     </style>
 
     <!-- 带版本号，避免浏览器/CDN 继续用旧样式（改版后不刷新就会错位） -->
-    <link rel="stylesheet" href="style.css?v=20261224e">
+    <link rel="stylesheet" href="style.css?v=20261228c">
 </head>
 <body>
-    <!-- 无 JS / 脚本报错兜底：别让加载动画把整页挡住 -->
+    <!-- 无 JS 兜底：直接显示所有板块 -->
     <noscript>
         <style>
-            .preloader { display: none !important; }
             .js .grid-item { opacity: 1 !important; }
         </style>
     </noscript>
-
-    <!-- 访问加载动画：进度条 + 百分比，完成后左右帷幕分割拉开转场 -->
-    <div class="preloader" id="preloader" aria-hidden="true">
-        <div class="loader-panel loader-left"></div>
-        <div class="loader-panel loader-right"></div>
-        <div class="loader-center">
-            <div class="loader-avatar-wrap"><img src="touxiang.PNG" alt="" class="loader-avatar"></div>
-            <div class="loader-name">示例用户</div>
-            <div class="loader-bar"><div class="loader-fill" id="loaderFill"></div></div>
-            <div class="loader-pct" id="loaderPct">0%</div>
-        </div>
-    </div>
 
     <!-- 顶部工具条：品牌字标 / 主导航 / 功能按钮，滚动时收成一条发丝线 -->
     <header class="top-bar" id="topBar">
@@ -380,6 +367,6 @@
     </div>
 
 
-    <script src="script.js?v=20261224e"></script>
+    <script src="script.js?v=20261228c"></script>
 </body>
 </html>

@@ -130,100 +130,6 @@ body {
 /* 2026-12-16：氛围光斑、噪点层、暗角等背景装饰已全部移除。
    背景只跟 --bg 走：纯暗 #000 / 纯白 #fff。 */
 
-/* ========== 访问加载动画：分割帷幕 + 头像 + 进度条 ========== */
-.preloader {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  overflow: hidden;
-}
-
-.loader-panel {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 50.5%;
-  background: var(--bg);
-  transition: transform 0.9s var(--spring-smooth);
-}
-
-.loader-left { left: 0; }
-.loader-right { right: 0; }
-
-.loader-center {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1.2rem;
-  transition: opacity 0.5s ease, transform 0.5s ease;
-}
-
-.loader-avatar-wrap {
-  position: relative;
-  width: 112px;
-  height: 112px;
-}
-
-.loader-avatar {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid rgba(255,255,255,0.9);
-  box-shadow: 0 12px 40px rgba(0,0,0,0.35), 0 0 0 6px rgba(255,255,255,0.05);
-  animation: loader-pulse 2s ease-in-out infinite;
-}
-
-@keyframes loader-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.05); }
-}
-
-.loader-name {
-  font-size: 1.4rem;
-  font-weight: 700;
-  letter-spacing: 0.25em;
-  color: var(--text-primary);
-  margin-left: 0.25em;
-}
-
-.loader-bar {
-  width: 200px;
-  height: 4px;
-  background: rgba(255,255,255,0.1);
-  border-radius: 100px;
-  overflow: hidden;
-  margin-top: 0.5rem;
-}
-
-.loader-fill {
-  height: 100%;
-  width: 0;
-  background: linear-gradient(90deg, var(--accent), #5ac8fa);
-  border-radius: 100px;
-  transition: width 0.2s ease;
-  box-shadow: 0 0 10px var(--accent-glow);
-}
-
-.loader-pct {
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-}
-
-/* 加载完成：左右帷幕分割拉开，中央淡出 */
-.preloader.done .loader-left { transform: translateX(-101%); }
-.preloader.done .loader-right { transform: translateX(101%); }
-.preloader.done .loader-center {
-  opacity: 0;
-  transform: scale(0.9);
-}
-
 main.bento-grid {
   width: 100%;
   max-width: 960px;
@@ -2508,12 +2414,6 @@ html[data-theme] .music-card.playing {
   border-color: var(--canvas-border-strong) !important;
   box-shadow: var(--canvas-shadow-hover) !important;
 }
-
-/* ---------- 加载动画：中性进度条 ---------- */
-.loader-panel { background: var(--bg) !important; }
-.loader-avatar { border-color: var(--canvas-border-strong) !important; box-shadow: none !important; }
-.loader-bar { background: var(--canvas-track) !important; }
-.loader-fill { background: var(--text-primary) !important; box-shadow: none !important; }
 
 /* ---------- 个人卡片 ---------- */
 .avatar-container::before,
